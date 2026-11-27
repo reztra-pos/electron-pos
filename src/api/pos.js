@@ -19,3 +19,12 @@ export const printHtml = (html, opts) => (E?.print ? E.print.html(html, opts) : 
 // raw ESC/POS job from the API: { title, printer, print_bytes, error }
 export const savePdf = (html, opts) => (E?.print?.pdf ? E.print.pdf(html, opts) : Promise.reject(new Error("Saving a PDF needs the desktop app.")));
 export const printRaw = (job) => (E?.print?.raw ? E.print.raw(job) : Promise.reject(new Error("Printing needs the desktop app.")));
+
+// this PC's printers (Main menu -> Printers)
+const P = () => (E?.printers ? E.printers : null);
+const needApp = () => Promise.reject(new Error("Printer settings need the desktop app."));
+export const printerRoutes = () => (P() ? P().routes() : needApp());
+export const setPrinterRoute = (key, route) => (P() ? P().set(key, route) : needApp());
+export const listWindowsPrinters = () => (P() ? P().windows() : needApp());
+export const scanNetworkPrinters = (opts) => (P() ? P().scan(opts) : needApp());
+export const testPrinter = (route, label) => (P() ? P().test(route, label) : needApp());

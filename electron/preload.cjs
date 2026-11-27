@@ -59,4 +59,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
     raw: (job) => call("print:raw", job),
     pdf: (html, opts) => call("print:pdf", html, opts),     // save an A4 PDF (asks where), returns { saved, path }
   },
+  // this PC's own printer for invoice / bill / each kitchen (replaces the web app's printer on this till)
+  printers: {
+    routes: () => call("printers:routes"),                   // { default, "role:invoice", "role:bill", "role:kot:<id>" }
+    set: (key, route) => call("printers:set", key, route),   // route null = use the web app's printer
+    windows: () => call("printers:windows"),                 // printers installed in Windows (USB, Bluetooth, ...)
+    scan: (opts) => call("printers:scan", opts),             // { networks, printers: [{ ip, port }] } on port 9100
+    test: (route, label) => call("printers:test", route, label),
+  },
 });

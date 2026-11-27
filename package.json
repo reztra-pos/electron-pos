@@ -1,7 +1,7 @@
 {
   "name": "reztra-pos",
   "private": true,
-  "version": "1.7.0",
+  "version": "2.0.0",
   "description": "Reztra POS — Electron + React desktop app for Windows",
   "author": "Reztra",
   "type": "module",

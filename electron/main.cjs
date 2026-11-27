@@ -6,7 +6,8 @@ const fs = require("fs");
 const path = require("path");
 const device = require("./device.cjs");
 const api = require("./api.cjs");
-const { printRaw } = require("./printer.cjs");
+const { printRaw, listWindows, scanNetwork } = require("./printer.cjs");
+const routes = require("./printer-routes.cjs");
 const trial = require("./trial.cjs");
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;       // set by `npm run dev`
@@ -53,7 +54,7 @@ function createWindow() {
 const send = (channel, payload) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); };
 // handlers answer { ok, data } or { ok:false, error, code, status, errors } so the screen gets the server's reason
 // testing build: these stop working when the testing period is over
-const TRIAL_GUARDED = new Set(["device:activate", "auth:pin", "auth:password", "api:call", "api:newKey", "print:raw", "print:html", "print:pdf"]);
+const TRIAL_GUARDED = new Set(["device:activate", "auth:pin", "auth:password", "api:call", "api:newKey", "print:raw", "print:html", "print:pdf", "printers:test"]);
 const handle = (channel, fn) => ipcMain.handle(channel, async (_e, ...args) => {
   try {
     if (TRIAL_GUARDED.has(channel) && trial.isExpired()) { trialEnded(); trial.guard(); }
@@ -155,7 +156,19 @@ handle("api:newKey", () => api.newKey());
 /* ---------- printing ---------- */
 // KOT, draft and invoice: raw ESC/POS bytes from the server (Escposbuilder), sent straight to the printer.
 // job = { title, printer: { type, printer_ip_address, printer_port, path }, print_bytes }
-handle("print:raw", (job) => printRaw(job && job.printer, job && job.print_bytes));
+// The printer chosen on this PC for the receipt type (Main menu -> Printers) wins over the web app's printer.
+handle("print:raw", (job) => printRaw(routes.printerFor(job), job && job.print_bytes));
+
+/* ---------- this PC's printers (Main menu -> Printers) ---------- */
+handle("printers:routes", () => routes.all());
+handle("printers:set", (key, route) => routes.set(key, route));
+handle("printers:windows", () => listWindows(win && !win.isDestroyed() ? win.webContents : null));
+handle("printers:scan", (opts) => scanNetwork(opts || {}));
+// a short ticket on the chosen printer (ESC @, centred text, feed, cut)
+handle("printers:test", (route, label) => {
+  const text = `\x1b@\x1ba\x01\x1b!\x30Reztra POS\n\x1b!\x00Test print\n${String(label || "").replace(/[^\x20-\x7e]/g, "")}\n${new Date().toLocaleString()}\n\n\n\n\x1dV\x01`;
+  return printRaw(routes.printerOf(route), Buffer.from(text, "latin1").toString("base64"));
+});
 
 // register report (HTML) on the default Windows printer
 // A4 PDF from an HTML page (register report download): asks where to save it, then opens it.

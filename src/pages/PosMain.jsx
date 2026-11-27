@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "../theme.js";
 import { useOskEnabled, openKeyboard } from "../osk.jsx";
-import { get, post, put, del, newKey, printHtml, printRaw, savePdf } from "../api/pos.js";
+import { get, post, put, del, newKey, printHtml, printRaw, savePdf, printerRoutes, setPrinterRoute, listWindowsPrinters, scanNetworkPrinters, testPrinter } from "../api/pos.js";
 import { tr, tn, getLang, setLang, isRtl, LANGS } from "../i18n.js";
 
 /* ============================================================================
@@ -48,6 +48,7 @@ let PARTNERS = [];         // [{ id, name, logo }]
 let PAYMENT_METHODS = [];  // [{ id, name, icon, cash }]
 let REGISTER_OPEN = null;  // true / false / null (waiters: no register)
 let DENOMINATIONS = [];    // [1, 2, 5, 10, ...] from tbl_denominations
+let KITCHENS = [];         // [{ id, name }] - this PC can print each kitchen's KOT on its own printer
 
 // category illustration by name (only used when an item has no photo)
 const ART_RULES = [
@@ -145,6 +146,7 @@ export function applyCatalog(boot, customers = []) {
   REGISTER_OPEN = boot.register ? !!boot.register.open : null;
   // quick cash buttons in the payment popup: the outlet's denominations from the web app (Denomination list)
   DENOMINATIONS = (boot.denominations || []).map((d) => Number(d.amount)).filter((v) => v > 0);
+  KITCHENS = (boot.kitchens || []).map((k) => ({ id: k.id, name: k.name || `#${k.id}` }));
 }
 
 /* ============================================================================
@@ -1820,6 +1822,7 @@ export default function PosMainScreen({ user, onLogout = () => {}, trial = null 
                   <h.icon size={18} />{h.label}{h.badge > 0 ? ` (${h.badge})` : ""}
                 </button>
               ))}
+              <button className="item-link" onClick={() => { setSheet(false); setModal({ name: "printers" }); }}><Printer size={18} />{tr("Printers on this PC")}</button>
               <button className="item-link" onClick={toggleTheme}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}{theme === "dark" ? tr("Light mode") : tr("Dark mode")}</button>
               <div className="setting-row"><span style={{ display: "flex", gap: 8, alignItems: "center" }}><Keyboard size={16} />{tr("On-screen keyboard")}</span>
                 <input type="checkbox" checked={oskOn} onChange={(e) => setOskOn(e.target.checked)} aria-label={tr("On-screen keyboard")} /></div>
@@ -2049,6 +2052,8 @@ export default function PosMainScreen({ user, onLogout = () => {}, trial = null 
       )}
 
 
+
+      {modal?.name === "printers" && <PrintersModal onClose={() => setModal(null)} onError={onError} notify={notify} />}
 
       {modal?.name === "leave" && (
         <LeaveModal exit={modal.exit} onClose={() => setModal(null)} onLeave={leave}
@@ -3624,6 +3629,163 @@ function PreOrderForm({ po, customers, onPartnerCustomer, onSearchCustomers, onC
         onCustomerAdded(row); setCustomerId(row.id); setAddCust(false);
         notify(tr("{name} added and selected", { name: row.name }));
       }} />}
+    </Modal>
+  );
+}
+
+/* ============================================================================
+   PRINTERS ON THIS PC: invoice, bill and each kitchen can print on this till's own printer
+   (network printer, a printer installed in Windows - USB / Bluetooth / ... - or a shared printer).
+   Not set = the printer from the web app, as before. Saved on this PC only (electron/printer-routes.cjs).
+   ========================================================================== */
+const routeText = (r) => !r ? tr("Printer from the web app")
+  : r.mode === "network" ? tr("Network · {ip}:{port}", { ip: r.ip, port: r.port || 9100 })
+    : r.mode === "winprinter" ? tr("Windows printer · {name}", { name: r.name })
+      : r.mode === "share" ? tr("Shared printer · {name}", { name: r.path }) : "";
+
+function PrintersModal({ onClose, onError, notify }) {
+  const [routes, setRoutes] = useState(null);
+  const [edit, setEdit] = useState(null);              // { key, label }
+  const [busy, setBusy] = useState(null);
+  useEffect(() => { printerRoutes().then(setRoutes).catch((e) => { onError(e); onClose(); }); }, []); // eslint-disable-line
+  const rows = [
+    { key: "default", label: tr("Default for this PC"), hint: tr("Every receipt below that has no printer of its own") },
+    { key: "role:invoice", label: tr("Invoice"), hint: tr("Invoice, credit note, pre-order draft, register report") },
+    { key: "role:bill", label: tr("Bill / Draft") },
+    ...KITCHENS.map((k) => ({ key: `role:kot:${k.id}`, label: tr("KOT · {name}", { name: k.name }) })),
+  ];
+  const reset = async (key) => { setBusy(`r${key}`); try { setRoutes(await setPrinterRoute(key, null)); notify(tr("Back to the printer from the web app")); } catch (e) { onError(e); } finally { setBusy(null); } };
+  const test = async (row) => {
+    setBusy(`t${row.key}`);
+    try { await testPrinter(routes[row.key], row.label); notify(tr("Test print sent to {what}", { what: routeText(routes[row.key]) })); }
+    catch (e) { notify(tr("{what} not printed: {error}", { what: tr("Test print"), error: e.message }), 8000); }
+    finally { setBusy(null); }
+  };
+  if (edit) {
+    return <PrinterEditModal label={edit.label} route={routes?.[edit.key] || null} onBack={() => setEdit(null)} onClose={onClose} notify={notify}
+      onSave={async (route) => { setRoutes(await setPrinterRoute(edit.key, route)); notify(tr("{name}: {what}", { name: edit.label, what: routeText(route) })); setEdit(null); }} />;
+  }
+  return (
+    <Modal title={tr("Printers on this PC")} onClose={onClose} size="lg" footer={<button className="btn primary" onClick={onClose}>{tr("Done")}</button>}>
+      <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>{tr("Choose a printer for this till only. Receipts without a printer here use the printer set in the web app. Nothing is changed on the server.")}</p>
+      {!routes ? <p className="muted" style={{ display: "flex", gap: 8, alignItems: "center" }}><Loader2 size={16} className="spin" />{tr("Loading…")}</p> : (
+        <div className="list">
+          {rows.map((row) => {
+            const r = routes[row.key];
+            return (
+              <div key={row.key} className="list-row">
+                <span style={{ minWidth: 0 }}><b>{row.label}</b>
+                  {row.hint && <div className="muted" style={{ fontSize: 12 }}>{row.hint}</div>}
+                  <div style={{ fontSize: 12.5, fontWeight: 700, color: r ? "var(--brand)" : "var(--ink2)" }}>{row.key !== "default" && !r && routes.default ? tr("Default for this PC") + " · " + routeText(routes.default) : routeText(r)}</div></span>
+                <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {r && <button className="btn" disabled={!!busy} onClick={() => test(row)}>{busy === `t${row.key}` ? <Loader2 size={16} className="spin" /> : <Printer size={16} />}{tr("Test")}</button>}
+                  {r && <button className="btn" disabled={!!busy} onClick={() => reset(row.key)} title={tr("Use the printer from the web app")}>{busy === `r${row.key}` ? <Loader2 size={16} className="spin" /> : <RotateCcw size={16} />}{tr("Reset")}</button>}
+                  <button className="btn primary" disabled={!!busy} onClick={() => setEdit(row)}><Pencil size={16} />{r ? tr("Change") : tr("Choose printer")}</button>
+                </span>
+              </div>
+            );
+          })}
+          {!KITCHENS.length && <p className="muted" style={{ fontSize: 12.5 }}>{tr("No kitchens are set up for this outlet in the web app.")}</p>}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+const PRINTER_MODES = [["server", "Web app printer"], ["network", "Network"], ["winprinter", "Windows printer"], ["share", "Shared printer"]];
+function PrinterEditModal({ label, route, onBack, onClose, onSave, notify }) {
+  const [mode, setMode] = useState(route?.mode || "network");
+  const [ip, setIp] = useState(route?.ip || "");
+  const [port, setPort] = useState(String(route?.port || 9100));
+  const [name, setName] = useState(route?.name || "");
+  const [share, setShare] = useState(route?.path || "");
+  const [winList, setWinList] = useState(null);       // printers installed in Windows
+  const [scan, setScan] = useState(null);             // { networks, printers }
+  const [scanNet, setScanNet] = useState("");         // other network to search, e.g. 192.168.10
+  const [busy, setBusy] = useState(null);             // "win" | "scan" | "test" | "save"
+  const [err, setErr] = useState("");
+  const routeNow = () => (mode === "server" ? null : mode === "network" ? { mode, ip: ip.trim(), port: Number(port) || 9100 }
+    : mode === "winprinter" ? { mode, name } : { mode, path: share.trim() });
+
+  const findWindows = async () => { setBusy("win"); setErr(""); try { setWinList(await listWindowsPrinters()); } catch (e) { setErr(e.message); setWinList([]); } finally { setBusy(null); } };
+  const findNetwork = async () => {
+    setBusy("scan"); setErr(""); setScan(null);
+    try { setScan(await scanNetworkPrinters({ port: Number(port) || 9100, prefix: scanNet.trim() ? scanNet.trim().replace(/\.?$/, ".") : "" })); }
+    catch (e) { setErr(e.message); } finally { setBusy(null); }
+  };
+  useEffect(() => { if (mode === "winprinter" && !winList) findWindows(); }, [mode]); // eslint-disable-line
+  const test = async () => {
+    const r = routeNow();
+    if (!r) return setErr(tr("The printer from the web app is tested by printing a receipt."));
+    setBusy("test"); setErr("");
+    try { await testPrinter(r, label); notify(tr("Test print sent to {what}", { what: routeText(r) })); } catch (e) { setErr(e.message); } finally { setBusy(null); }
+  };
+  const save = async () => { setBusy("save"); setErr(""); try { await onSave(routeNow()); } catch (e) { setErr(e.message); setBusy(null); } };
+  const incomplete = (mode === "network" && !ip.trim()) || (mode === "winprinter" && !name) || (mode === "share" && !share.trim());
+
+  return (
+    <Modal title={tr("Printer for {name}", { name: label })} onClose={() => !busy && onClose()} closable={!busy} size="lg"
+      footer={<>
+        <button className="btn" style={{ marginInlineEnd: "auto" }} disabled={!!busy} onClick={onBack}>{tr("Back")}</button>
+        {mode !== "server" && <button className="btn" disabled={!!busy || incomplete} onClick={test}>{busy === "test" ? <Loader2 size={16} className="spin" /> : <Printer size={16} />}{tr("Test print")}</button>}
+        <button className="btn primary" disabled={!!busy || incomplete} onClick={save}>{busy === "save" ? <Loader2 size={16} className="spin" /> : <Check size={16} />}{tr("Save")}</button>
+      </>}>
+      <div className="seg" role="tablist" style={{ marginBottom: 14, flexWrap: "wrap" }}>
+        {PRINTER_MODES.map(([k, l]) => <button key={k} aria-pressed={mode === k} onClick={() => { setMode(k); setErr(""); }}>{tr(l)}</button>)}
+      </div>
+
+      {mode === "server" && <p className="muted">{tr("This receipt prints on the printer set in the web app (Printers / Kitchens / Outlets), as before.")}</p>}
+
+      {mode === "network" && <>
+        <div className="grid2">
+          <label className="field">{tr("IP address")}<input className="input num" value={ip} onChange={(e) => setIp(e.target.value)} placeholder="192.168.1.99" /></label>
+          <label className="field">{tr("Port")}<input className="input num" type="number" min="1" max="65535" value={port} onChange={(e) => setPort(e.target.value)} /></label>
+        </div>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
+          <button className="btn primary" disabled={!!busy} onClick={findNetwork}>{busy === "scan" ? <Loader2 size={16} className="spin" /> : <Search size={16} />}{busy === "scan" ? tr("Searching…") : tr("Search network")}</button>
+          <input className="input num" style={{ width: 170 }} value={scanNet} onChange={(e) => setScanNet(e.target.value)} placeholder={tr("Other network, e.g. 192.168.10")} aria-label={tr("Other network")} />
+        </div>
+        {scan && <>
+          <div className="muted" style={{ fontSize: 12.5, marginBottom: 6 }}>{tr("Searched {nets} on port {port}", { nets: scan.networks.join(", "), port: Number(port) || 9100 })}</div>
+          {scan.printers.length === 0 ? <p className="muted">{tr("No printer answered. Check that it is switched on and on the same network, or type its IP address.")}</p> : (
+            <div className="list">
+              {scan.printers.map((p) => (
+                <button key={p.ip} className="list-row so-row" aria-pressed={ip === p.ip && Number(port) === p.port} onClick={() => { setIp(p.ip); setPort(String(p.port)); }}>
+                  <span style={{ display: "flex", gap: 8, alignItems: "center" }}><Printer size={18} /><b className="num">{p.ip}</b><span className="muted">:{p.port}</span></span>
+                  {ip === p.ip && Number(port) === p.port ? <Check size={18} color="var(--brand)" /> : <span className="muted">{tr("Use")}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        </>}
+      </>}
+
+      {mode === "winprinter" && <>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+          <span className="muted" style={{ fontSize: 13 }}>{tr("Printers installed in Windows: USB, Bluetooth, LPT or network. The printer does not need to be shared.")}</span>
+          <button className="btn" disabled={!!busy} onClick={findWindows}>{busy === "win" ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}{tr("Search")}</button>
+        </div>
+        {!winList ? <p className="muted" style={{ display: "flex", gap: 8, alignItems: "center" }}><Loader2 size={16} className="spin" />{tr("Searching…")}</p>
+          : winList.length === 0 ? <p className="muted">{tr("No printers are installed in Windows. Install the printer's driver (or the \"Generic / Text Only\" driver) first.")}</p> : (
+          <div className="list">
+            {winList.map((p) => (
+              <button key={p.name} className="list-row so-row" aria-pressed={name === p.name} onClick={() => setName(p.name)}>
+                <span style={{ minWidth: 0, textAlign: "start" }}><b>{p.name}</b>
+                  {p.usb && <span className="tag new" style={{ marginInlineStart: 6 }}>USB</span>}{p.isDefault && <span className="tag" style={{ marginInlineStart: 6 }}>{tr("Default")}</span>}
+                  <div className="muted" style={{ fontSize: 12 }}>{[p.port, p.driver, p.shared ? tr("shared as {name}", { name: p.share }) : ""].filter(Boolean).join(" · ")}</div></span>
+                {name === p.name ? <Check size={18} color="var(--brand)" /> : <span className="muted">{tr("Use")}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+      </>}
+
+      {mode === "share" && <>
+        <label className="field">{tr("Share name")}<input className="input" value={share} onChange={(e) => setShare(e.target.value)} placeholder="POS80  or  \\\\PC-NAME\\POS80" /></label>
+        <p className="muted" style={{ fontSize: 12.5 }}>{tr("A printer shared in Windows (Printer properties → Sharing). Just the share name means this PC.")}</p>
+      </>}
+
+      {err && <p role="alert" style={{ color: "var(--danger)", fontSize: 13, fontWeight: 600 }}>{err}</p>}
     </Modal>
   );
 }
