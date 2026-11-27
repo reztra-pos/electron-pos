@@ -137,7 +137,8 @@ export function applyCatalog(boot, customers = []) {
   const list = (Array.isArray(customers) ? customers : []).map((c) => ({ id: c.id, name: c.name, phone: c.phone || "", email: c.email || "", address: c.address || "" }));
   if (dc && !list.some((c) => c.id === dc.id)) list.unshift({ id: dc.id, name: dc.name, phone: dc.phone || "", email: "", address: "" });
   INITIAL_CUSTOMERS = list.sort((a, b) => (a.id === DEFAULT_CUSTOMER_ID ? -1 : b.id === DEFAULT_CUSTOMER_ID ? 1 : 0));
-  PARTNERS = (boot.delivery_partners || []).map((p) => ({ id: p.id, name: p.name, logo: p.logo_url || null }));
+  // customerId: the customer linked to the partner (tbl_delivery_partners.customer_id) - chosen with the partner
+  PARTNERS = (boot.delivery_partners || []).map((p) => ({ id: p.id, name: p.name, logo: p.logo_url || null, customerId: p.customer_id ? Number(p.customer_id) : null }));
   // loyalty points need a points field on the payment screen: use the web POS for those payments
   PAYMENT_METHODS = (boot.payment_methods || []).filter((m) => !isLoyalty(m))
     .map((m) => ({ id: m.id, name: m.name, icon: PAY_ICON(m.name), cash: m.id === 1 || /cash/i.test(m.name) }));
@@ -169,6 +170,9 @@ const tblPersons = (t) => (t || []).reduce((s, x) => s + (Number(x.persons) || 0
 const itemDiscountOn = () => SETTINGS.item_discount !== false;
 const needsOptions = (it) => !!(it && (it.openPrice || it.comboGroups || it.modifiers?.length));
 const partnerById = (id) => PARTNERS.find((p) => String(p.id) === String(id));
+/** "3 h 20 min" from minutes */
+const hm = (min) => { const m = Math.max(0, Math.round(min)); const h = Math.floor(m / 60); return h ? (m % 60 ? tr("{h} h {m} min", { h, m: m % 60 }) : tr("{h} h", { h })) : tr("{m} min", { m }); };
+const preKey = (p) => `${p.id}@${p.due_at}`;     // a pre-order reminder; a new time = a new reminder
 const defaultTypeKey = () => TYPE_KEY[Number(SETTINGS.default_order_type)] || null;
 
 /** list price of an item for an order type / delivery partner (same rule as the server) */
@@ -759,6 +763,7 @@ const KITCHEN_TAG = { new: ["new", "New"], cooking: ["cooking", "Cooking"], read
 const SELF_POLL_MS = 20000;        // waiting self / online orders (badge on the top bar)
 const RUNNING_POLL_MS = 10000;     // running orders + kitchen status (live sync with web POS / kitchen screen)
 const NOTIF_POLL_MS = 15000;
+const PRE_POLL_MS = 60000;         // pre-orders due within 24 hours (bell)
 
 export default function PosMainScreen({ user, onLogout = () => {}, trial = null }) {
   // language: English / Arabic (right-to-left) / Hindi - remembered on this PC
@@ -867,6 +872,19 @@ export default function PosMainScreen({ user, onLogout = () => {}, trial = null 
       });
     } catch { /* keep the local matches */ }
   }, []);
+
+  // the customer linked to a delivery partner, loaded when it is not in the list yet; null when there is none
+  const partnerCustomer = useCallback(async (pid) => {
+    const cid = partnerById(pid)?.customerId;
+    if (!cid) return null;
+    if (!customers.some((c) => c.id === cid)) {
+      try {
+        const c = await get(`/v1/customers/${cid}`);
+        setCustomers((cs) => (cs.some((x) => x.id === c.id) ? cs : [...cs, { id: c.id, name: c.name, phone: c.phone || "", email: c.email || "", address: c.address || "" }]));
+      } catch { return null; }
+    }
+    return cid;
+  }, [customers]);
 
   // closing the app while the register is open: ask first (close register & exit / exit / cancel)
   useEffect(() => {
@@ -1433,8 +1451,42 @@ export default function PosMainScreen({ user, onLogout = () => {}, trial = null 
     } catch (e) { onError(e); }
   };
 
+  /* ---------- pre-orders due within 24 hours (bell + reminder toast) ---------- */
+  const [preDue, setPreDue] = useState([]);                  // [{ ...preOrder, fetchedAt }]
+  const [preHidden, setPreHidden] = useState(() => new Set(lsGet("pos.preHidden", [])));
+  const preKnown = useRef(null);
+  const [, setPreTick] = useState(0);
+  const refreshPreDue = useCallback(async () => {
+    if (!canPay) return;
+    try {
+      const rows = await get("/v1/pre-orders?when=upcoming");
+      const at = Date.now();
+      const arr = (Array.isArray(rows) ? rows : []).map((p) => ({ ...p, fetchedAt: at }));
+      if (preKnown.current) {
+        const fresh = arr.filter((p) => !preKnown.current.has(preKey(p)));
+        if (fresh.length) notify(`⏰ ${tr("Pre-order {no} for {name} is due in {t}", { no: fresh[0].pre_order_no, name: fresh[0].customer?.name || "", t: hm(fresh[0].minutes_left) })}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ""}`, 8000);
+      }
+      preKnown.current = new Set(arr.map(preKey));
+      setPreDue(arr);
+    } catch { /* no pre-orders on this server / offline: next time */ }
+  }, [canPay]); // eslint-disable-line
+  useEffect(() => {
+    refreshPreDue();
+    const a = setInterval(refreshPreDue, PRE_POLL_MS);
+    const b = setInterval(() => setPreTick((n) => n + 1), 30000);       // countdown
+    return () => { clearInterval(a); clearInterval(b); };
+  }, [refreshPreDue]);
+  const preShown = preDue.filter((p) => !preHidden.has(preKey(p)));
+  const preMinutes = (p) => p.minutes_left - (Date.now() - p.fetchedAt) / 60000;
+  const dismissPre = (list) => setPreHidden((h) => {
+    const live = new Set(preDue.map(preKey));                  // forget pre-orders no longer listed
+    const next = new Set([...h].filter((k) => live.has(k)).concat(list.map(preKey)));
+    lsSet("pos.preHidden", [...next]);
+    return next;
+  });
+
   /* ---------- header actions ---------- */
-  const unread = notifications.filter((n) => !seenNotif.has(n.id)).length;
+  const unread = notifications.filter((n) => !seenNotif.has(n.id)).length + preShown.length;
   const markSeen = () => { const s = new Set([...seenNotif, ...notifications.map((n) => n.id)]); setSeenNotif(s); lsSet("pos.seenNotif", [...s].slice(-300)); };
   const openRecent = () => setModal({ name: "recent" });
   const printLast = async () => {
@@ -1455,7 +1507,7 @@ export default function PosMainScreen({ user, onLogout = () => {}, trial = null 
     ...(canPay ? [{ id: "recent", label: tr("Recent sales"), icon: History, cls: "", on: openRecent }] : []),
     ...(canPay ? [{ id: "preorders", label: tr("Pre-orders"), icon: CalendarClock, cls: "", on: () => setModal({ name: "preorders" }) }] : []),
     ...(canSelf ? [{ id: "self", label: tr("Self / Online orders"), icon: Smartphone, cls: "", badge: selfCount, on: () => setModal({ name: "selfOrders" }) }] : []),
-    { id: "notif", label: tr("Kitchen notifications"), icon: Bell, cls: "", badge: unread, on: () => { setModal({ name: "notifications" }); markSeen(); refreshNotifications(); } },
+    { id: "notif", label: tr("Notifications"), icon: Bell, cls: "", badge: unread, on: () => { setModal({ name: "notifications" }); markSeen(); refreshNotifications(); refreshPreDue(); } },
     ...(!isWaiter ? [{ id: "register", label: tr("Register details"), icon: Wallet, cls: "opt-sm", on: () => setModal({ name: "register" }) }] : []),
     { id: "clear", label: tr("Clear running orders"), icon: Eraser, cls: "opt-md", danger: true, on: () => setModal({ name: "clearRunning" }) },
     { id: "refresh", label: tr("Refresh menu and orders"), icon: RefreshCw, cls: "opt-md", on: () => { refreshRunning(); notify(tr("Running orders refreshed")); } },
@@ -1801,7 +1853,10 @@ export default function PosMainScreen({ user, onLogout = () => {}, trial = null 
 
       {modal?.name === "partner" && (
         <PartnerModal current={partner} currentRef={partnerRef} onClose={() => setModal(null)}
-          onSubmit={(id, ref) => { setPartner(id ? String(id) : ""); setPartnerRef(id ? ref : ""); if (orderType !== "delivery") setOrderType("delivery"); setModal(null); }} />
+          onSubmit={(id, ref) => {
+            setPartner(id ? String(id) : ""); setPartnerRef(id ? ref : ""); if (orderType !== "delivery") setOrderType("delivery"); setModal(null);
+            if (id) partnerCustomer(id).then((cid) => { if (cid) setCustomerId(cid); });     // the partner's own customer
+          }} />
       )}
 
       {modal?.name === "variations" && (
@@ -1935,7 +1990,8 @@ export default function PosMainScreen({ user, onLogout = () => {}, trial = null 
       )}
 
       {modal?.name === "preorders" && (
-        <PreOrdersModal onClose={() => setModal(null)} onError={onError} notify={notify} onPrintJob={printJob}
+        <PreOrdersModal initialStatus={modal.status || ""} onClose={() => { setModal(null); refreshPreDue(); }} onError={onError} notify={notify} onPrintJob={printJob} onPrintKot={printKot}
+          onPartnerCustomer={partnerCustomer}
           customers={customers} onSearchCustomers={searchCustomers}
           onCustomerAdded={(row) => setCustomers((cs) => (cs.some((x) => x.id === row.id) ? cs : [...cs, row]))}
           onDelivered={(invoice) => {
@@ -1957,9 +2013,29 @@ export default function PosMainScreen({ user, onLogout = () => {}, trial = null 
       )}
 
       {modal?.name === "notifications" && (
-        <Modal title={tr("Kitchen notifications")} onClose={() => setModal(null)}
-          footer={notifications.length > 0 && <button className="btn" onClick={async () => { try { await del("/v1/notifications", { ids: notifications.map((n) => n.id) }); setNotifications([]); } catch (e) { onError(e); } }}>{tr("Clear all")}</button>}>
-          {notifications.length === 0 ? <p className="muted">{tr("You're all caught up.")}</p> : (
+        <Modal title={tr("Notifications")} onClose={() => setModal(null)}
+          footer={(notifications.length > 0 || preShown.length > 0) && <button className="btn" onClick={async () => { dismissPre(preShown); if (!notifications.length) return; try { await del("/v1/notifications", { ids: notifications.map((n) => n.id) }); setNotifications([]); } catch (e) { onError(e); } }}>{tr("Clear all")}</button>}>
+          {preShown.length > 0 && (
+            <div className="list" style={{ marginBottom: notifications.length ? 12 : 0 }}>
+              <div className="muted" style={{ fontSize: 12.5, fontWeight: 700 }}>{tr("{count} pre-orders due within 24 hours", { count: preShown.length })}</div>
+              {preShown.map((p) => {
+                const ml = preMinutes(p);
+                return (
+                  <div key={`p${p.id}`} className="list-row">
+                    <button style={{ display: "flex", gap: 8, alignItems: "center", border: 0, background: "transparent", padding: 0, textAlign: "start", cursor: "pointer", font: "inherit", color: "inherit", minWidth: 0 }}
+                      onClick={() => setModal({ name: "preorders", status: "upcoming" })} title={tr("Open pre-orders")}>
+                      <CalendarClock size={18} color="var(--amber)" style={{ flex: "none" }} />
+                      <span><b>{tr("Pre-order {no} · {name}", { no: p.pre_order_no, name: p.customer?.name || "" })}</b>
+                        <div style={{ fontSize: 12.5 }}><b className="po-today">{ml <= 0 ? tr("Due now") : tr("Due in {t}", { t: hm(ml) })}</b>
+                          <span className="muted"> · {p.delivery_date}{p.delivery_time ? ` ${p.delivery_time}` : ""} · {p.order_type === "delivery" ? tr("Delivery") : tr("Pickup")}</span></div></span>
+                    </button>
+                    <button className="btn" onClick={() => dismissPre([p])}>{tr("Dismiss")}</button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {notifications.length === 0 ? (!preShown.length && <p className="muted">{tr("You're all caught up.")}</p>) : (
             <div className="list">
               {notifications.map((n) => (
                 <div key={n.id} className="list-row">
@@ -2414,6 +2490,13 @@ function PaymentModal({ due: dueIn, totals: totalsIn, adjust, onAdjust, chargeLa
     </div>
   );
   const preview = amount !== "" && m?.cash ? r2(Math.max(0, Number(amount) - left)) : 0;
+  // credit: the whole amount stays as the customer's due (never for the walk-in customer; the server checks it too)
+  const credit = async () => {
+    if (adjBlock) return setErr(adjBlock);
+    if (!allowDue) return setErr(tr("Walk-in Customer must pay the full amount. Choose a customer to leave a due balance."));
+    if (!(await ask(tr("Put the full amount {amount} on credit? It is added to the customer's due.", { amount: cur(due) }), { title: tr("Credit sale"), confirmLabel: tr("On credit") }))) return;
+    onPay({ payments: [], given: "", reference: reference.trim(), ...(onAdjust ? { discount: amountStr(odisc), charge: amountStr(ochg) } : {}) });
+  };
 
   useEffect(() => {
     if (adjFirst.current) { adjFirst.current = false; return undefined; }
@@ -2438,6 +2521,7 @@ function PaymentModal({ due: dueIn, totals: totalsIn, adjust, onAdjust, chargeLa
     <Modal title={tr("Finalize Sale")} onClose={onClose} size="lg fit pay-m"
       footer={<>
         <button className="btn" onClick={onClose} disabled={busy}>{tr("Cancel")}</button>
+        {allowDue && !lines.length && <button className="btn" style={{ marginInlineEnd: "auto", order: -1 }} disabled={busy || !!adjBlock} onClick={credit} title={tr("Nothing is paid now: the whole amount is the customer's due")}><Wallet size={16} />{tr("Full amount on credit")}</button>}
         <button className="btn ok" disabled={!PAYMENT_METHODS.length || busy || !!blocked || !!adjBlock} onClick={submit} title={adjBlock || blocked || ""}>
           {busy ? <Loader2 size={16} className="spin" /> : <Check size={16} />}{busy ? tr("Saving…") : tr("Complete sale")}
         </button>
@@ -3244,17 +3328,33 @@ function RefundModal({ sale, onBack, onClose, onError, onPrintJob, notify, onDon
 // Pre-orders (the web app's Pre-Order module): list, create / edit, Submitted -> Preparing -> Delivered.
 // Delivered makes the real invoice on the server (same pipeline as Quick Invoice: ZATCA + print).
 const PO_STATUS = { 1: "Submitted", 2: "Preparing", 3: "Delivered" };
-function PreOrdersModal({ onClose, onError, notify, onPrintJob, customers, onSearchCustomers, onCustomerAdded, onDelivered }) {
+// "upcoming" / "expired": open pre-orders due within 24 hours / past their time (?when=); the rest: status filters
+const PO_WHEN = { upcoming: true, expired: true };
+function PreOrdersModal({ initialStatus = "", onClose, onError, notify, onPrintJob, onPrintKot, onPartnerCustomer, customers, onSearchCustomers, onCustomerAdded, onDelivered }) {
   const [view, setView] = useState({ name: "list" });        // list | form (edit: pre-order) | deliver (pre-order)
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(initialStatus);
   const [q, setQ] = useState("");
   const [list, setList] = useState(null);
   const [busy, setBusy] = useState(null);
   const load = useCallback(() => {
-    const qs = new URLSearchParams({ ...(status ? { status } : {}), ...(q.trim() ? { search: q.trim() } : {}) });
-    return get(`/v1/pre-orders?${qs}`).then(setList).catch((e) => { setList([]); onError(e); });
+    const qs = new URLSearchParams({ ...(status ? { [PO_WHEN[status] ? "when" : "status"]: status } : {}), ...(q.trim() ? { search: q.trim() } : {}) });
+    return get(`/v1/pre-orders?${qs}`).then((l) => { setList(l); setLoadedAt(Date.now()); }).catch((e) => { setList([]); onError(e); });
   }, [status, q]); // eslint-disable-line
   useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [load]); // eslint-disable-line
+  // time tabs: countdown every 30 s, list again every minute (pre-orders move between the tabs)
+  const [loadedAt, setLoadedAt] = useState(Date.now());
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!PO_WHEN[status]) return undefined;
+    const a = setInterval(() => setTick((n) => n + 1), 30000);
+    const b = setInterval(load, 60000);
+    return () => { clearInterval(a); clearInterval(b); };
+  }, [status, load]);
+  const minsLeft = (po) => (po.minutes_left == null ? null : po.minutes_left - (Date.now() - loadedAt) / 60000);
+  const kot = (po) => act(`k${po.id}`, async () => {
+    if (!(await ask(tr("Send the KOT of {pre_order_no} to the kitchen?", { pre_order_no: po.pre_order_no }), { title: tr("Print KOT"), confirmLabel: tr("Print KOT") }))) return;
+    await onPrintKot(await post(`/v1/pre-orders/${po.id}/kot`, {}));
+  });
 
   const act = async (key, fn) => { setBusy(key); try { await fn(); } catch (e) { onError(e); } finally { setBusy(null); } };
   const draft = (po) => act(`d${po.id}`, async () => onPrintJob(await get(`/v1/pre-orders/${po.id}/draft`)));
@@ -3269,6 +3369,9 @@ function PreOrdersModal({ onClose, onError, notify, onPrintJob, customers, onSea
   const edit = (po) => act(`e${po.id}`, async () => setView({ name: "form", po: await get(`/v1/pre-orders/${po.id}`) }));
   const remaining = (po) => {
     if (po.status === 3) return <span className="muted">—</span>;
+    const ml = minsLeft(po);
+    if (po.when === "upcoming" && ml != null) return <span className="po-today">{ml <= 0 ? tr("Due now") : tr("In {t}", { t: hm(ml) })}</span>;
+    if (po.when === "expired" && ml != null) return <span className="po-late">{tr("Expired {t} ago", { t: hm(-ml) })}</span>;
     const d = po.days_remaining;
     if (d > 0) return <span>{tn(d, "Remaining {n} day", "Remaining {n} days")}</span>;
     if (d === 0) return <span className="po-today">{tr("Today")}</span>;
@@ -3276,7 +3379,7 @@ function PreOrdersModal({ onClose, onError, notify, onPrintJob, customers, onSea
   };
 
   if (view.name === "form") {
-    return <PreOrderForm po={view.po} customers={customers} onSearchCustomers={onSearchCustomers} onCustomerAdded={onCustomerAdded} notify={notify}
+    return <PreOrderForm po={view.po} customers={customers} onPartnerCustomer={onPartnerCustomer} onSearchCustomers={onSearchCustomers} onCustomerAdded={onCustomerAdded} notify={notify}
       onError={onError} onBack={() => setView({ name: "list" })} onClose={onClose}
       onSaved={(po, isNew) => { notify(isNew ? tr("Pre-order {n} saved", { n: po.pre_order_no }) : tr("Pre-order {n} updated", { n: po.pre_order_no })); setView({ name: "list" }); load(); }} />;
   }
@@ -3288,13 +3391,13 @@ function PreOrdersModal({ onClose, onError, notify, onPrintJob, customers, onSea
     <Modal title={tr("Pre-orders")} onClose={onClose} size="xl"
       footer={<button className="btn primary" onClick={() => setView({ name: "form", po: null })}><Plus size={16} />{tr("Add Pre-Order")}</button>}>
       <div className="po-filters" role="group" aria-label={tr("Status")}>
-        {[["", "All"], ["1", "Submitted"], ["2", "Preparing"], ["3", "Delivered"]].map(([v, l]) => (
+        {[["", "All"], ["upcoming", "Within 24 hours"], ["expired", "Expired"], ["1", "Submitted"], ["2", "Preparing"], ["3", "Delivered"]].map(([v, l]) => (
           <button key={v} className="btn" aria-pressed={status === v} onClick={() => setStatus(v)}>{tr(l)}</button>
         ))}
         <input className="input" style={{ flex: "1 1 200px" }} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search pre-order no, customer or phone")} aria-label={tr("Search")} />
       </div>
       {list === null ? <p className="muted" style={{ display: "flex", gap: 8, alignItems: "center" }}><Loader2 size={16} className="spin" />{tr("Loading…")}</p>
-        : list.length === 0 ? <p className="muted">{tr("No pre-orders found")}</p> : (
+        : list.length === 0 ? <p className="muted">{status === "upcoming" ? tr("No pre-orders due in the next 24 hours") : status === "expired" ? tr("No expired pre-orders") : tr("No pre-orders found")}</p> : (
         <div className="list">
           {list.map((po) => (
             <div key={po.id} className="list-row po-row">
@@ -3304,13 +3407,22 @@ function PreOrdersModal({ onClose, onError, notify, onPrintJob, customers, onSea
               <span style={{ fontSize: 13 }}>{po.delivery_date}{po.delivery_time ? ` ${po.delivery_time}` : ""}<div style={{ fontSize: 12 }}>{remaining(po)}</div></span>
               <span className="num" style={{ textAlign: "end" }}><b>{cur(po.total_payable)}</b>
                 {po.status !== 3 && po.due_amount > 0 && <div className="muted" style={{ fontSize: 12 }}>{tr("Due")} {money(po.due_amount)}</div>}</span>
+              {status === "expired" ? (
+              // expired: change the time / items, or delete it
               <span className="po-acts">
+                <button className="btn primary" disabled={!!busy} onClick={() => edit(po)}>{busy === `e${po.id}` ? <Loader2 size={16} className="spin" /> : <Pencil size={16} />}{tr("Edit")}</button>
+                <button className="btn danger" disabled={!!busy} onClick={() => remove(po)}>{busy === `x${po.id}` ? <Loader2 size={16} className="spin" /> : <Trash2 size={16} />}{tr("Delete")}</button>
+              </span>
+              ) : (
+              <span className="po-acts">
+                {po.when === "upcoming" && <button className="btn primary" disabled={!!busy} onClick={() => kot(po)}>{busy === `k${po.id}` ? <Loader2 size={16} className="spin" /> : <ChefHat size={16} />}{tr("Print KOT")}</button>}
                 {po.status !== 3 && <button className="btn" disabled={!!busy} onClick={() => edit(po)}>{busy === `e${po.id}` ? <Loader2 size={16} className="spin" /> : <Pencil size={16} />}{tr("Edit")}</button>}
                 <button className="btn" disabled={!!busy} onClick={() => draft(po)}>{busy === `d${po.id}` ? <Loader2 size={16} className="spin" /> : <Printer size={16} />}{tr("Draft")}</button>
                 {po.status === 1 && <button className="btn" disabled={!!busy} onClick={() => prepare(po)}><ChefHat size={16} />{tr("Start preparing")}</button>}
                 {po.status === 2 && <button className="btn ok" disabled={!!busy} onClick={() => setView({ name: "deliver", po })}><Check size={16} />{tr("Mark delivered")}</button>}
                 {po.status !== 3 && !po.is_converted && <button className="btn" disabled={!!busy} onClick={() => remove(po)} aria-label={tr("Delete")} title={tr("Delete")}><Trash2 size={16} /></button>}
               </span>
+              )}
             </div>
           ))}
         </div>
@@ -3357,7 +3469,7 @@ function PreOrderDeliver({ po, onBack, onClose, onError, onDone }) {
   );
 }
 
-function PreOrderForm({ po, customers, onSearchCustomers, onCustomerAdded, notify, onError, onBack, onClose, onSaved }) {
+function PreOrderForm({ po, customers, onPartnerCustomer, onSearchCustomers, onCustomerAdded, notify, onError, onBack, onClose, onSaved }) {
   const [addCust, setAddCust] = useState(false);
   const tomorrow = () => { const d = new Date(Date.now() + 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const [customerId, setCustomerId] = useState(po?.customer?.id || DEFAULT_CUSTOMER_ID);
@@ -3462,7 +3574,8 @@ function PreOrderForm({ po, customers, onSearchCustomers, onCustomerAdded, notif
             <label>{tr("Delivery Date")}<input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={tr("Delivery Date")} />{fe("delivery_date")}</label>
             <label>{tr("Delivery Time")}<input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={tr("Delivery Time")} />{fe("delivery_time")}</label>
             {type === "delivery" && <label style={{ gridColumn: "1/-1" }}>{tr("Delivery Partner")}
-              <select className="input" value={partner} onChange={(e) => setPartner(e.target.value)} aria-label={tr("Delivery Partner")}>
+              <select className="input" value={partner} aria-label={tr("Delivery Partner")}
+                onChange={(e) => { const v = e.target.value; setPartner(v); if (v && onPartnerCustomer) onPartnerCustomer(v).then((cid) => { if (cid) setCustomerId(cid); }); }}>
                 <option value="">{tr("None")}</option>{PARTNERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>{fe("delivery_partner_id")}</label>}
           </div>
           <div className="po-cart" aria-label={tr("Pre-order items")}>
