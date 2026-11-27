@@ -1,14 +1,26 @@
 // Notifications from the kitchen screen / web app (tbl_notifications): "ready to serve", "order ready" ...
 // GET /v1/notifications every 15 s (waiters get only their own orders' notifications, same as the web POS);
 // a new one shows a message at once; the bell popup lists them and dismisses one or all.
+// Also pre-orders due within the next 24 hours (GET /v1/pre-orders?when=upcoming every minute) with a live
+// countdown. Dismissing one hides it for its current time only: when the pre-order's time is changed it comes back
+// with the new time.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
-import { Bell, BellOff, X } from 'lucide-react-native';
+import { AlarmClock, Bell, BellOff, X } from 'lucide-react-native';
 import { del, get } from '../lib/api';
 import { Btn, COLORS, useUi } from '../ui';
 import { tr } from '../lib/i18n';
+import { getPref, setPref } from '../lib/storage';
 
 const POLL_MS = 15000;
+const PRE_POLL_MS = 60000;
+const preKey = (p) => `${p.id}@${p.due_at}`;              // a new time = a new reminder
+/** "3 h 20 min" */
+const hm = (min) => {
+    const m = Math.max(0, Math.round(min));
+    const h = Math.floor(m / 60);
+    return h ? (m % 60 ? tr('{h} h {m} min', { h, m: m % 60 }) : tr('{h} h', { h })) : tr('{m} min', { m });
+};
 
 /** { list, count, loaded, refresh, dismiss(ids) } */
 export function useNotifications() {
@@ -33,12 +45,54 @@ export function useNotifications() {
         } catch { /* next time */ }
     }, []);
     useEffect(() => { refresh(); const t = setInterval(refresh, POLL_MS); return () => clearInterval(t); }, [refresh]);
+
+    // ---- pre-orders due within 24 hours ----
+    const [pre, setPre] = useState([]);                  // [{ ...preOrder, fetchedAt }]
+    const [hidden, setHidden] = useState(null);          // dismissed "id@due_at" keys (kept on the device)
+    const [, setTick] = useState(0);
+    const preKnown = useRef(null);
+    useEffect(() => { getPref('preOrderReminders', []).then((v) => setHidden(new Set(Array.isArray(v) ? v : []))).catch(() => setHidden(new Set())); }, []);
+    const refreshPre = useCallback(async () => {
+        try {
+            const rows = await get('/v1/pre-orders?when=upcoming');
+            const at = Date.now();
+            const arr = (Array.isArray(rows) ? rows : []).map((p) => ({ ...p, fetchedAt: at }));
+            if (preKnown.current) {
+                const fresh = arr.filter((p) => !preKnown.current.has(preKey(p)));
+                if (fresh.length) notifyRef.current(`⏰ ${tr('Pre-order {no} for {name} is due in {t}', { no: fresh[0].pre_order_no, name: fresh[0].customer?.name || '', t: hm(fresh[0].minutes_left) })}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ''}`, 8000);
+            }
+            preKnown.current = new Set(arr.map(preKey));
+            setPre(arr);
+        } catch { /* no pre-orders on this server / offline: try again next time */ }
+    }, []);
+    useEffect(() => {
+        refreshPre();
+        const a = setInterval(refreshPre, PRE_POLL_MS);
+        const b = setInterval(() => setTick((n) => n + 1), 30000);       // countdown
+        return () => { clearInterval(a); clearInterval(b); };
+    }, [refreshPre]);
+    const preList = hidden ? pre.filter((p) => !hidden.has(preKey(p))) : [];
+    const dismissPre = (list) => {
+        const keys = list.map(preKey);
+        setHidden((h) => {
+            const live = new Set(pre.map(preKey));                    // forget keys of pre-orders no longer listed
+            const next = new Set([...(h || [])].filter((k) => live.has(k)).concat(keys));
+            setPref('preOrderReminders', [...next]);
+            return next;
+        });
+    };
+
     const dismiss = async (ids) => {
         setList((l) => l.filter((n) => !ids.includes(n.id)));           // at once; the server is told next
         try { await (ids.length === 1 ? del(`/v1/notifications/${ids[0]}`) : del('/v1/notifications', { ids })); } catch { /* back on the next refresh */ }
         refresh();
     };
-    return { list, count: list.length, loaded, refresh, dismiss };
+    return {
+        list, count: list.length + preList.length, loaded, dismiss,
+        refresh: () => { refresh(); refreshPre(); },
+        pre: preList, dismissPre,
+        minutesLeft: (p) => p.minutes_left - (Date.now() - p.fetchedAt) / 60000,
+    };
 }
 
 const when = (s) => {
@@ -55,13 +109,14 @@ const when = (s) => {
 export function NotificationsView({ notes }) {
     const [busy, setBusy] = useState(false);
     useEffect(() => { notes.refresh(); }, []); // eslint-disable-line
-    const clearAll = async () => { setBusy(true); await notes.dismiss(notes.list.map((n) => n.id)); setBusy(false); };
+    const clearAll = async () => { setBusy(true); notes.dismissPre(notes.pre); if (notes.list.length) await notes.dismiss(notes.list.map((n) => n.id)); setBusy(false); };
     return (
         <View className="flex-1">
             <View className="flex-row items-end justify-between mb-3">
                 <View>
                     <Text className="text-[22px] font-extrabold text-ink">{tr("Notifications")}</Text>
-                    {notes.count ? <Text className="text-ink-2">{tr("{count} from the kitchen", { count: notes.count })}</Text> : null}
+                    {notes.list.length ? <Text className="text-ink-2">{tr("{count} from the kitchen", { count: notes.list.length })}</Text> : null}
+                    {notes.pre.length ? <Text className="text-ink-2">{tr("{count} pre-orders due within 24 hours", { count: notes.pre.length })}</Text> : null}
                 </View>
                 {notes.count ? <Btn size="sm" label={tr("Clear all")} icon={BellOff} busy={busy} onPress={clearAll} /> : null}
             </View>
@@ -72,6 +127,21 @@ export function NotificationsView({ notes }) {
                 </View>
             ) : (
                 <ScrollView contentContainerStyle={{ paddingBottom: 100, gap: 8 }}>
+                    {notes.pre.map((p) => {
+                        const ml = notes.minutesLeft(p);
+                        return (
+                            <View key={`p${p.id}`} className="flex-row items-start bg-card rounded-2xl border border-line p-3.5">
+                                <View className="w-10 h-10 rounded-xl bg-warn-bg items-center justify-center"><AlarmClock size={18} color={COLORS.warn} /></View>
+                                <View className="flex-1 ml-3 pr-2">
+                                    <Text className="text-ink font-semibold text-[15px]">{tr("Pre-order {no} · {name}", { no: p.pre_order_no, name: p.customer?.name || '' })}</Text>
+                                    <Text className="text-warn font-bold text-[13px] mt-0.5">{ml <= 0 ? tr("Due now") : tr("Due in {t}", { t: hm(ml) })}<Text className="text-ink-3 font-normal">{`  ·  ${p.delivery_date}${p.delivery_time ? ` ${p.delivery_time}` : ''} · ${p.order_type === 'delivery' ? tr("Delivery") : tr("Pickup")}`}</Text></Text>
+                                </View>
+                                <Pressable onPress={() => notes.dismissPre([p])} accessibilityLabel={tr("Dismiss")} hitSlop={8} className="w-9 h-9 items-center justify-center active:opacity-60">
+                                    <X size={18} color={COLORS.ink3} />
+                                </Pressable>
+                            </View>
+                        );
+                    })}
                     {notes.list.map((n) => (
                         <View key={n.id} className="flex-row items-start bg-card rounded-2xl border border-line p-3.5">
                             <View className="w-10 h-10 rounded-xl bg-ok-bg items-center justify-center"><Bell size={18} color={COLORS.ok} /></View>

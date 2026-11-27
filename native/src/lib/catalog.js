@@ -65,7 +65,7 @@ export function applyCatalog(boot, customers = []) {
     const list = (Array.isArray(customers) ? customers : []).map(customerRow);
     if (dc && !list.some((c) => c.id === dc.id)) list.unshift({ id: dc.id, name: dc.name, phone: dc.phone || '' });
     C.customers = list.sort((a, b) => (a.id === C.defaultCustomerId ? -1 : b.id === C.defaultCustomerId ? 1 : 0));
-    C.partners = (boot.delivery_partners || []).map((p) => ({ id: p.id, name: p.name }));
+    C.partners = (boot.delivery_partners || []).map((p) => ({ id: p.id, name: p.name, customerId: p.customer_id ? Number(p.customer_id) : null }));
     C.paymentMethods = (boot.payment_methods || []).filter((m) => !isLoyalty(m))
         .map((m) => ({ id: m.id, name: m.name, cash: m.id === 1 || /cash/i.test(m.name), kind: /card|visa|master|mada/i.test(m.name) ? 'card' : /cash/i.test(m.name) ? 'cash' : 'other' }));
     C.registerOpen = boot.register ? !!boot.register.open : null;

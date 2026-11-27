@@ -2,10 +2,10 @@
 // then the invoice. Same rules as the desktop app's PaymentModal.
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { Banknote, CreditCard, Smartphone, Printer, X, Plus, Percent, ShieldCheck, ChevronLeft } from 'lucide-react-native';
+import { Banknote, BookUser, CreditCard, Smartphone, Printer, X, Plus, Percent, ShieldCheck, ChevronLeft } from 'lucide-react-native';
 import { C } from '../lib/catalog';
 import { amountStr, firstError, money, r2 } from '../lib/format';
-import { Btn, COLORS, Input, Keypad, Money, Row, Segment, Sheet, useLayout } from '../ui';
+import { Btn, COLORS, Input, Keypad, Money, Row, Segment, Sheet, useLayout, useUi } from '../ui';
 import { tr } from '../lib/i18n';
 
 const ICON = { cash: Banknote, card: CreditCard, other: Smartphone };
@@ -22,6 +22,7 @@ function Adjust({ label, value, onChange }) {
 
 export function PaymentSheet({ pos, m, onClose }) {
     const { isTablet } = useLayout();
+    const { confirm } = useUi();
     const [tot, setTot] = useState(m.totals);
     const [due, setDue] = useState(r2(m.due));
     const [odisc, setOdisc] = useState(m.adjust?.discount || { mode: 'fixed', value: 0 });
@@ -94,6 +95,17 @@ export function PaymentSheet({ pos, m, onClose }) {
             discount: amountStr({ mode: odisc.mode, value: Number(odisc.value) || 0 }), charge: amountStr({ mode: ochg.mode, value: Number(ochg.value) || 0 })
         });
     };
+    // credit: the whole amount stays as the customer's due (not for the walk-in customer; the server checks it too)
+    const credit = async () => {
+        if (adjBusy) return setErr(tr("Updating the total…"));
+        if (adjErr) return setErr(adjErr);
+        if (!m.allowDue) return setErr(tr('Walk-in Customer must pay the full amount. Choose a customer to leave a due balance.'));
+        if (!(await confirm(tr("Put the full amount {amount} on credit? It is added to the customer's due.", { amount: money(due) }), { title: tr("Credit sale"), confirmLabel: tr("On credit") }))) return;
+        pos.completePayment({
+            payments: [], given: '', reference: '',
+            discount: amountStr({ mode: odisc.mode, value: Number(odisc.value) || 0 }), charge: amountStr({ mode: ochg.mode, value: Number(ochg.value) || 0 })
+        });
+    };
     const quick = [...new Set([due, ...C.denominations.filter((d) => d > due).slice(0, 3)])].slice(0, 4);
 
     const header = (
@@ -135,6 +147,7 @@ export function PaymentSheet({ pos, m, onClose }) {
                 <Text className="text-[24px] font-extrabold text-ink">{amount || money(left)}</Text>
             </View>
             {left > 0 && C.paymentMethods.length > 1 ? <Btn label={tr("Add as split payment")} icon={Plus} size="sm" variant="outline" onPress={add} className="mb-2" /> : null}
+            {m.allowDue && !lines.length ? <Btn label={tr("Full amount on credit")} icon={BookUser} size="sm" variant="outline" busy={pos.busy === 'pay'} disabled={pos.busy === 'pay'} onPress={credit} className="mb-2" /> : null}
             <View className="flex-row flex-wrap -m-1">
                 {quick.map((v) => (
                     <View key={v} className="w-1/4 p-1"><Pressable onPress={() => setAmount(String(v))} className={`h-11 rounded-xl items-center justify-center ${Number(amount) === v ? 'bg-inverse' : 'bg-card border border-line'}`}>

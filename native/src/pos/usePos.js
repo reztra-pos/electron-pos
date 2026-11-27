@@ -77,6 +77,12 @@ export function usePos(user) {
     prefsRef.current = prefs;
 
     const customer = customers.find((c) => c.id === Number(customerId)) || customers[0] || { id: C.defaultCustomerId, name: tr('Walk-in Customer') };
+    // choosing a delivery partner also chooses the customer it is linked to (tbl_delivery_partners.customer_id)
+    const choosePartner = (id) => {
+        setPartner(id);
+        const cid = C.partners.find((p) => String(p.id) === String(id))?.customerId;
+        if (cid && customers.some((c) => c.id === cid)) setCustomerId(cid);
+    };
     const totals = calc?.totals || null;
     const itemCount = cart.reduce((s, l) => s + l.qty, 0);
     const ok = useCallback(() => setOnline(true), []);
@@ -548,7 +554,7 @@ export function usePos(user) {
     };
 
     return {
-        user, isWaiter, canPay, canInvoice, canRefund, cart, orderType, table, waiter, setWaiter, customers, customer, customerId, setCustomerId, partner, setPartner, partnerRef, setPartnerRef,
+        user, isWaiter, canPay, canInvoice, canRefund, cart, orderType, table, waiter, setWaiter, customers, customer, customerId, setCustomerId, partner, setPartner: choosePartner, partnerRef, setPartnerRef,
         discount, charge, editingId, calc, calcErr, calcBusy, totals, srvFor, itemCount, running, sales, setSales, registerOpen, setRegisterOpen, online, busy, modal, setModal,
         prefs, savePrefs, zatcaQueue, preOrderTick, bumpPreOrders,
         onError, refreshRunning, searchCustomers, addCustomer, saveCustomer, addToCart, updateLine, setLineQty, removeLine, onItemPress, resetOrder, pickOrderType, pickTables, setOrderType, setTable,

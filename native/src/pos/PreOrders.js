@@ -13,7 +13,15 @@ import { DateField, TimeField } from './DateTime';
 import { tr } from '../lib/i18n';
 
 const STATUS = { 1: ['Submitted', 'info'], 2: ['Preparing', 'warn'], 3: ['Delivered', 'ok'] };
-const FILTERS = [['', 'All'], ['1', 'Submitted'], ['2', 'Preparing'], ['3', 'Delivered']];
+// 'upcoming' / 'expired' are time filters (open pre-orders due within 24 hours / past their time), the rest status filters
+const FILTERS = [['', 'All'], ['upcoming', 'Within 24 hours'], ['expired', 'Expired'], ['1', 'Submitted'], ['2', 'Preparing'], ['3', 'Delivered']];
+const WHEN = { upcoming: true, expired: true };
+/** "3 h 20 min" from minutes */
+export const hm = (min) => {
+    const m = Math.max(0, Math.round(min));
+    const h = Math.floor(m / 60);
+    return h ? (m % 60 ? tr('{h} h {m} min', { h, m: m % 60 }) : tr('{h} h', { h })) : tr('{m} min', { m });
+};
 const plural = (n, one, many) => tr(n === 1 ? one : many, { n });
 const dayPlus = (n) => { const d = new Date(Date.now() + n * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const cashFirst = () => C.paymentMethods.find((m) => m.cash)?.id ?? C.paymentMethods[0]?.id;
@@ -27,10 +35,20 @@ export function PreOrdersView({ pos }) {
     const [list, setList] = useState(null);
     const [busy, setBusy] = useState(null);
     const load = useCallback(() => {
-        const qs = [status ? `status=${status}` : '', q.trim() ? `search=${encodeURIComponent(q.trim())}` : ''].filter(Boolean).join('&');
-        return get(`/v1/pre-orders${qs ? `?${qs}` : ''}`).then(setList).catch((e) => { setList([]); pos.onError(e); });
+        const qs = [status ? `${WHEN[status] ? 'when' : 'status'}=${status}` : '', q.trim() ? `search=${encodeURIComponent(q.trim())}` : ''].filter(Boolean).join('&');
+        return get(`/v1/pre-orders${qs ? `?${qs}` : ''}`).then((l) => { setList(l); setLoadedAt(Date.now()); }).catch((e) => { setList([]); pos.onError(e); });
     }, [status, q]); // eslint-disable-line
     useEffect(() => { const t = setTimeout(load, q ? 350 : 0); return () => clearTimeout(t); }, [load, pos.preOrderTick]); // eslint-disable-line
+    // time tabs: the countdown moves every 30 s and the list reloads every minute (orders move between the tabs)
+    const [loadedAt, setLoadedAt] = useState(Date.now());
+    const [, setTick] = useState(0);
+    useEffect(() => {
+        if (!WHEN[status]) return undefined;
+        const a = setInterval(() => setTick((n) => n + 1), 30000);
+        const b = setInterval(load, 60000);
+        return () => { clearInterval(a); clearInterval(b); };
+    }, [status, load]);
+    const minsLeft = (po) => (po.minutes_left == null ? null : po.minutes_left - (Date.now() - loadedAt) / 60000);
 
     const act = async (key, fn) => { setBusy(key); try { await fn(); } catch (e) { pos.onError(e); } finally { setBusy(null); } };
     const draft = (po) => act(`d${po.id}`, async () => pos.printJob(await get(`/v1/pre-orders/${po.id}/draft`)));
@@ -43,8 +61,15 @@ export function PreOrdersView({ pos }) {
         await del(`/v1/pre-orders/${po.id}`); notify(tr("Pre-order deleted")); load();
     });
     const edit = (po) => act(`e${po.id}`, async () => pos.setModal({ name: 'poForm', po: await get(`/v1/pre-orders/${po.id}`) }));
+    const kot = (po) => act(`k${po.id}`, async () => {
+        if (!(await confirm(tr("Send the KOT of {pre_order_no} to the kitchen?", { pre_order_no: po.pre_order_no }), { title: tr("Print KOT"), confirmLabel: tr("Print KOT") }))) return;
+        await pos.printKot(await post(`/v1/pre-orders/${po.id}/kot`, {}));
+    });
     const remaining = (po) => {
         if (po.status === 3) return null;
+        const ml = minsLeft(po);
+        if (po.when === 'upcoming' && ml != null) return <Text className="text-warn font-bold text-[12px]">{ml <= 0 ? tr("Due now") : tr("In {t}", { t: hm(ml) })}</Text>;
+        if (po.when === 'expired' && ml != null) return <Text className="text-danger font-bold text-[12px]">{tr("Expired {t} ago", { t: hm(-ml) })}</Text>;
         const d = po.days_remaining;
         if (d > 0) return <Text className="text-ink-2 text-[12px]">{plural(d, 'In {n} day', 'In {n} days')}</Text>;
         if (d === 0) return <Text className="text-warn font-bold text-[12px]">{tr("Today")}</Text>;
@@ -63,7 +88,7 @@ export function PreOrdersView({ pos }) {
             </ScrollView></View>
             {!list ? <ActivityIndicator color={COLORS.brand} /> : (
                 <FlatList data={list} keyExtractor={(p) => String(p.id)} contentContainerStyle={{ paddingBottom: 100, gap: 8 }}
-                    ListEmptyComponent={<Text className="text-ink-3 text-center mt-10">{tr("No pre-orders found")}</Text>}
+                    ListEmptyComponent={<Text className="text-ink-3 text-center mt-10">{status === 'upcoming' ? tr("No pre-orders due in the next 24 hours") : status === 'expired' ? tr("No expired pre-orders") : tr("No pre-orders found")}</Text>}
                     renderItem={({ item: po }) => {
                         const [sName, sTone] = STATUS[po.status] || ['', 'neutral'];
                         return (
@@ -79,13 +104,22 @@ export function PreOrdersView({ pos }) {
                                             {po.status !== 3 && po.due_amount > 0 ? <Text className="text-ink-3 text-[12px]">{tr("Due")} {money(po.due_amount)}</Text> : null}</View>
                                     </View>
                                 </View>
-                                <View className="flex-row flex-wrap mt-3" style={{ gap: 8 }}>
-                                    {po.status !== 3 ? <Btn size="sm" icon={Pencil} label={tr("Edit")} busy={busy === `e${po.id}`} disabled={!!busy} onPress={() => edit(po)} /> : null}
-                                    <Btn size="sm" icon={Printer} label={tr("Draft")} busy={busy === `d${po.id}`} disabled={!!busy} onPress={() => draft(po)} />
-                                    {po.status === 1 ? <Btn size="sm" icon={ChefHat} label={tr("Start preparing")} busy={busy === `s${po.id}`} disabled={!!busy} onPress={() => prepare(po)} /> : null}
-                                    {po.status === 2 && pos.canInvoice ? <Btn size="sm" icon={Check} label={tr("Mark delivered")} variant="ok" disabled={!!busy} onPress={() => pos.setModal({ name: 'poDeliver', po })} /> : null}
-                                    {po.status !== 3 && !po.is_converted ? <Btn size="sm" icon={Trash2} label="" accessibilityLabel={tr("Delete")} busy={busy === `x${po.id}`} disabled={!!busy} onPress={() => remove(po)} /> : null}
-                                </View>
+                                {status === 'expired' ? (
+                                    // expired: change the time / items, or delete it
+                                    <View className="flex-row flex-wrap mt-3" style={{ gap: 8 }}>
+                                        <Btn size="sm" icon={Pencil} label={tr("Edit")} variant="primary" busy={busy === `e${po.id}`} disabled={!!busy} onPress={() => edit(po)} />
+                                        <Btn size="sm" icon={Trash2} label={tr("Delete")} variant="danger" busy={busy === `x${po.id}`} disabled={!!busy} onPress={() => remove(po)} />
+                                    </View>
+                                ) : (
+                                    <View className="flex-row flex-wrap mt-3" style={{ gap: 8 }}>
+                                        {po.when === 'upcoming' ? <Btn size="sm" icon={Printer} label={tr("Print KOT")} variant="primary" busy={busy === `k${po.id}`} disabled={!!busy} onPress={() => kot(po)} /> : null}
+                                        {po.status !== 3 ? <Btn size="sm" icon={Pencil} label={tr("Edit")} busy={busy === `e${po.id}`} disabled={!!busy} onPress={() => edit(po)} /> : null}
+                                        <Btn size="sm" icon={Printer} label={tr("Draft")} busy={busy === `d${po.id}`} disabled={!!busy} onPress={() => draft(po)} />
+                                        {po.status === 1 ? <Btn size="sm" icon={ChefHat} label={tr("Start preparing")} busy={busy === `s${po.id}`} disabled={!!busy} onPress={() => prepare(po)} /> : null}
+                                        {po.status === 2 && pos.canInvoice ? <Btn size="sm" icon={Check} label={tr("Mark delivered")} variant="ok" disabled={!!busy} onPress={() => pos.setModal({ name: 'poDeliver', po })} /> : null}
+                                        {po.status !== 3 && !po.is_converted ? <Btn size="sm" icon={Trash2} label="" accessibilityLabel={tr("Delete")} busy={busy === `x${po.id}`} disabled={!!busy} onPress={() => remove(po)} /> : null}
+                                    </View>
+                                )}
                             </View>
                         );
                     }} />
@@ -254,7 +288,7 @@ export function PreOrderFormSheet({ pos, po, onClose }) {
             {type === 'delivery' && C.partners.length ? (
                 <Field label={tr("Delivery partner")}>
                     <View className="flex-row flex-wrap" style={{ gap: 8 }}>
-                        {[{ id: '', name: 'None' }, ...C.partners].map((p) => <Pill key={String(p.id)} label={p.name} active={String(partner) === String(p.id)} onPress={() => setPartner(p.id)} className="mr-0" />)}
+                        {[{ id: '', name: 'None' }, ...C.partners].map((p) => <Pill key={String(p.id)} label={p.name} active={String(partner) === String(p.id)} onPress={() => { setPartner(p.id); if (p.customerId && pos.customers.some((c) => c.id === p.customerId)) setCustomerId(p.customerId); }} className="mr-0" />)}
                     </View>{fe('delivery_partner_id')}
                 </Field>
             ) : null}
