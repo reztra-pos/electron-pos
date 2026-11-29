@@ -29,11 +29,40 @@ Demo logins: **PIN 1234**, or **admin / admin**.
 
 To work in a normal browser instead: `npm run dev:web` and open http://127.0.0.1:5173
 
-## 4. Build the Windows installer
+## 4. Build the Windows installer (.exe)
+
+Raise `"version"` in `package.json` first (e.g. `2.0.0` -> `2.1.0`): the installer is named after it and a higher
+version upgrades the installed app cleanly.
+
+### On Windows, signed (the normal way)
+Needs the "Sign Solution EST" code-signing certificate installed on that PC.
 ```powershell
-npm run dist
+npm install
+npm run dist          # production
+npm run dist:trial    # testing build: stops working 7 days after it is built
 ```
-Creates `release\Reztra POS Setup 1.0.0.exe`.
+Creates `release\Reztra POS Setup <version>.exe`.
+
+### On Linux, unsigned (for testing)
+`npm run dist` signs the installer, and signing only works on Windows. On Linux use the unsigned config:
+```bash
+node scripts/make-trial.mjs off && npx vite build && node scripts/protect.mjs && npx electron-builder --win -c eb-nosign.json
+```
+(For a testing build start with `node scripts/make-trial.mjs 7` instead.)
+If it stops with a "wine" error, install Wine once:
+`sudo dpkg --add-architecture i386 && sudo apt update && sudo apt install -y wine64 wine32`
+
+### How the build works
+1. `scripts/make-trial.mjs` - production (`off`) or testing (`7` days) build.
+2. `vite build` - the React screen into `dist/`.
+3. `scripts/protect.mjs` - obfuscates `electron/*.cjs` into `build/app-electron/` (this is what goes in the installer).
+   A new file in `electron/` must show up in its list (`main  printer-routes.cjs` ...), otherwise the app fails at start
+   with "Cannot find module".
+4. `electron-builder --win` - the NSIS installer in `release/`.
+
+### After installing, check once
+- PIN login, place an order (KOT prints), Quick Invoice (invoice prints, ZATCA status shows).
+- Main menu -> **Printers on this PC** -> Test print on each printer.
 
 ## Scripts
 | Command            | What it does                                         |
@@ -42,19 +71,23 @@ Creates `release\Reztra POS Setup 1.0.0.exe`.
 | `npm run dev:web`  | React only, in the browser                           |
 | `npm run build`    | Build the React app into `dist/`                     |
 | `npm start`        | Run Electron against the built `dist/`               |
-| `npm run dist`     | Build + create the Windows installer in `release/`   |
+| `npm run dist`     | Build + create the signed Windows installer in `release/` (Windows only) |
+| `npm run dist:trial` | Same, as a 7-day testing build                     |
 
 ## Project structure
 ```
 reztra-pos/
 ├─ electron/
 │  ├─ main.cjs        Electron window, IPC handlers, startup
-│  ├─ preload.cjs     window.electronAPI (device, data, auth, invoices, sync…)
-│  ├─ crypto.cjs      Device key encrypt/decrypt (AES-256-GCM), PIN hashing
+│  ├─ preload.cjs     window.electronAPI (device, auth, api, print, printers…)
+│  ├─ api.cjs         Calls to the server API (device + user tokens)
+│  ├─ crypto.cjs      Device key encrypt/decrypt (AES-256-GCM)
 │  ├─ key-secret.cjs  Shared secret for device keys — change before shipping
 │  ├─ device.cjs      Activation + encrypted device storage (DPAPI)
-│  ├─ db.cjs          SQLite (built-in node:sqlite): catalogue, staff, invoice queue
-│  └─ sync.cjs        Pull master data / push invoices, online status
+│  ├─ net-error.cjs   Readable network error messages
+│  ├─ printer.cjs     Raw ESC/POS printing (network, Windows printer, shared printer), finding printers
+│  ├─ printer-routes.cjs  This PC's own printer for invoice / bill / each kitchen (printers.json)
+│  └─ trial.cjs       Testing builds (end date)
 ├─ scripts/          mock-api.mjs (test backend), make-key.mjs, mock-data.json
 ├─ docs/             DEVICE-AND-SYNC.md, API-CONTRACT.md
 ├─ src/
@@ -74,6 +107,14 @@ reztra-pos/
 ├─ build/icon.png     app icon (replace with your logo, 512×512 PNG)
 └─ package.json       scripts + electron-builder config
 ```
+
+## Printers on this PC
+Main menu -> **Printers on this PC**: Invoice, Bill / Draft and each kitchen's KOT (plus a default for this PC) can print
+on this till's own printer instead of the one set in the web app:
+- **Network** - IP + port, or **Search network** (finds printers on port 9100 in this PC's network)
+- **Windows printer** - any printer installed in Windows (USB, Bluetooth, LPT...), raw ESC/POS, no sharing needed
+- **Shared printer** - `//localhost/<share name>`
+Not set = the printer from the web app. Saved in `%APPDATA%\Reztra POS\printers.json`, nothing changes on the server.
 
 ## Devices, offline mode and sync
 First launch asks for a **device API key** from the web app. Data is stored in SQLite so the POS keeps
