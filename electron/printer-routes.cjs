@@ -7,6 +7,7 @@
 //   key "role:kot:<id>"      KOT of kitchen <id>
 //
 //   route = { mode: "network", ip, port } | { mode: "winprinter", name } | { mode: "share", path }
+//           + type: "normal" | "ezpos"  (how the server draws images for this printer, see Escposbuilder::typeFor)
 //   no route (or mode "server") = the printer set in the web app, as before.
 // Saved in %APPDATA%\Reztra POS\printers.json
 const { app } = require("electron");
@@ -34,22 +35,23 @@ function set(key, route) {
 
 function clean(r) {
     const mode = String(r.mode || "");
+    const type = String(r.type || "").toLowerCase() === "ezpos" ? "ezpos" : "normal";
     if (mode === "network") {
         const ip = String(r.ip || "").trim();
         if (!/^[\w.-]+$/.test(ip)) throw new Error("Enter the printer's IP address.");
         const port = Number(r.port) || 9100;
         if (port < 1 || port > 65535) throw new Error("The port must be between 1 and 65535.");
-        return { mode, ip, port };
+        return { mode, ip, port, type };
     }
     if (mode === "winprinter") {
         const name = String(r.name || "").trim();
         if (!name) throw new Error("Choose a Windows printer.");
-        return { mode, name };
+        return { mode, name, type };
     }
     if (mode === "share") {
         const p = String(r.path || "").trim();
         if (!p) throw new Error("Enter the printer's share name.");
-        return { mode, path: p };
+        return { mode, path: p, type };
     }
     throw new Error("Choose how this receipt prints.");
 }
@@ -75,6 +77,25 @@ function printerFor(job) {
     return job?.printer || null;
 }
 
+/**
+ * "X-Printer-Type" header for the server: the printer type of every receipt that prints on this PC's own printer,
+ * e.g. {"default":"ezpos","invoice":"normal","kot_id":{"3":"ezpos"}}. Same fallback as printerFor(): a receipt
+ * without its own printer uses "default". null = nothing chosen on this PC (the web app's printer_type is used).
+ */
+function typeHeader() {
+    const r = all();
+    const out = {};
+    const typeOf = (route) => (route.type === "ezpos" ? "ezpos" : "normal");
+    if (r.default) out.default = typeOf(r.default);
+    if (r["role:invoice"]) out.invoice = typeOf(r["role:invoice"]);
+    if (r["role:bill"]) out.bill = typeOf(r["role:bill"]);
+    for (const [k, v] of Object.entries(r)) {
+        const m = /^role:kot:(\d+)$/.exec(k);
+        if (m) (out.kot_id = out.kot_id || {})[m[1]] = typeOf(v);
+    }
+    return Object.keys(out).length ? JSON.stringify(out) : null;
+}
+
 /** a route -> printer object (test print) */
 function printerOf(route) {
     const r = clean(route);
@@ -83,4 +104,4 @@ function printerOf(route) {
     return { type: "windows", path: r.path };
 }
 
-module.exports = { all, set, roleOf, printerFor, printerOf };
+module.exports = { all, set, roleOf, printerFor, printerOf, typeHeader };

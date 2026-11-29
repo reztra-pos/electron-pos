@@ -8,11 +8,12 @@ const crypto = require("crypto");
 const device = require("./device.cjs");
 const { netReason } = require("./net-error.cjs");
 const trial = require("./trial.cjs");
+const routes = require("./printer-routes.cjs");
 
 const TIMEOUT_MS = 20000;
 let userToken = null;
-let onRevoked = () => {};
-let onSessionEnded = () => {};
+let onRevoked = () => { };
+let onSessionEnded = () => { };
 
 class ApiError extends Error {
   constructor(message, { status = 0, code = "", errors = null, network = false } = {}) {
@@ -29,6 +30,8 @@ async function request(method, path, body, { useUser = true, deviceHeader = fals
   if (!useUser) headers.Authorization = `Bearer ${d.device_token}`;
   if (deviceHeader) headers["X-Device-Token"] = d.device_token;
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+  // printer type (normal / EZPOS) of this PC's own printers: the server draws the receipt images for that printer
+  try { const t = routes.typeHeader(); if (t) headers["X-Printer-Type"] = t; } catch { /* no printers.json yet */ }
 
   let res;
   try {
