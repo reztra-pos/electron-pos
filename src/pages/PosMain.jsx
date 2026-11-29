@@ -24,7 +24,7 @@ import {
   Check, CreditCard, Banknote, Smartphone, Clock, ChefHat, StickyNote, FileText, ListOrdered,
   ShoppingCart, Users, Edit3, Sandwich, CupSoda, IceCreamCone, Beef, Drumstick, Citrus, Grape, Milk,
   GlassWater, Cookie, Martini, Flame, Soup, Image as ImageIcon, List, ShoppingBag, WifiOff, Loader2,
-  ShieldCheck, ShieldAlert, Settings2, ChevronDown, Eraser, Languages, Sun, Moon, Keyboard, FileDown, RotateCcw, CalendarClock,
+  ShieldCheck, ShieldAlert, Settings2, ChevronDown, Eraser, Languages, Sun, Moon, Keyboard, FileDown, RotateCcw, CalendarClock, Unplug,
 } from "lucide-react";
 import { useTheme } from "../theme.js";
 import { useOskEnabled, openKeyboard } from "../osk.jsx";
@@ -92,8 +92,7 @@ const PAY_ICON = (name) => (/card|visa|master|mada/i.test(name) ? CreditCard : /
 /** Turn GET /v1/pos/bootstrap (+ GET /v1/customers) into what the screen uses. */
 export function applyCatalog(boot, customers = []) {
   SETTINGS = boot.settings || {};
-  OUTLET = {
-    name: SETTINGS.outlet?.name || "", precision: Number(SETTINGS.precision ?? 2),
+  OUTLET = { name: SETTINGS.outlet?.name || "", precision: Number(SETTINGS.precision ?? 2),
     // currency symbol on the whole POS screen: tbl_companies.currency_invoice (e.g. the Saudi Riyal sign), else currency
     currency: SETTINGS.currency_symbol || SETTINGS.currency || "",
     curAfter: SETTINGS.currency_position === "After Amount",
@@ -102,8 +101,7 @@ export function applyCatalog(boot, customers = []) {
     btnPlace: SETTINGS.outlet?.place_order !== false, btnQuick: SETTINGS.outlet?.quick_invoice !== false, btnDraft: SETTINGS.outlet?.draft !== false,
     printPopup: !!SETTINGS.outlet?.printing_popup,
     // Outlets -> dine_in_without_table = YES: Dine In does not ask for a table (same as "Continue without table")
-    noTableAsk: !!SETTINGS.outlet?.dine_in_without_table
-  };
+    noTableAsk: !!SETTINGS.outlet?.dine_in_without_table };
   CATEGORIES = (boot.categories || []).map((c, i) => ({ id: c.id, name: c.name, name2: c.secondary_name || "", tint: TINTS[i % TINTS.length], art: artFor(c.name) }));
   const catArt = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.art]));
   const mapItem = (it, parent = null) => ({
@@ -771,7 +769,7 @@ const RUNNING_POLL_MS = 10000;     // running orders + kitchen status (live sync
 const NOTIF_POLL_MS = 15000;
 const PRE_POLL_MS = 60000;         // pre-orders due within 24 hours (bell)
 
-export default function PosMainScreen({ user, onLogout = () => { }, trial = null }) {
+export default function PosMainScreen({ user, onLogout = () => {}, trial = null }) {
   // language: English / Arabic (right-to-left) / Hindi - remembered on this PC
   const [lang, setLangState] = useState(getLang());
   const [langOpen, setLangOpen] = useState(false);
@@ -1228,7 +1226,7 @@ export default function PosMainScreen({ user, onLogout = () => { }, trial = null
   const [accessUntil, setAccessUntil] = useState(null);
   const [nowTick, setNowTick] = useState(Date.now());
   useEffect(() => {
-    const load = () => window.electronAPI?.device?.get?.().then((d) => setAccessUntil(d?.access_until || null)).catch(() => { });
+    const load = () => window.electronAPI?.device?.get?.().then((d) => setAccessUntil(d?.access_until || null)).catch(() => {});
     load();
     const t = setInterval(() => { setNowTick(Date.now()); load(); }, 60000);     // follows changes made in the web app
     return () => clearInterval(t);
@@ -1503,13 +1501,11 @@ export default function PosMainScreen({ user, onLogout = () => { }, trial = null
     } catch (e) { onError(e); }
   };
   const HEADER = [
-    {
-      id: "logout", label: tr("Log out"), icon: LogOut, cls: "", on: async () => {
-        // cashier / admin with an open register: offer to close it first
-        if (!isWaiter && registerOpen) return setModal({ name: "leave", exit: false });
-        if (await ask(tr("Log out of the POS?"), { title: tr("Log out"), confirmLabel: tr("Log out") })) onLogout();
-      }
-    },
+    { id: "logout", label: tr("Log out"), icon: LogOut, cls: "", on: async () => {
+      // cashier / admin with an open register: offer to close it first
+      if (!isWaiter && registerOpen) return setModal({ name: "leave", exit: false });
+      if (await ask(tr("Log out of the POS?"), { title: tr("Log out"), confirmLabel: tr("Log out") })) onLogout();
+    } },
     { id: "drafts", label: tr("Open drafts"), icon: FolderOpen, cls: "", badge: drafts.length, on: () => { setModal({ name: "drafts" }); refreshDrafts(); } },
     ...(canPay ? [{ id: "print", label: tr("Print last invoice"), icon: Printer, cls: "opt-sm", on: printLast }] : []),
     ...(canPay ? [{ id: "recent", label: tr("Recent sales"), icon: History, cls: "", on: openRecent }] : []),
@@ -1701,38 +1697,36 @@ export default function PosMainScreen({ user, onLogout = () => { }, trial = null
             <div className="cart-body">
               {cart.length === 0 ? (
                 <div className="cart-empty"><div><ShoppingCart size={40} /><div>{tr("Tap an item on the menu to start an order.")}</div></div></div>
-              ) : cart.map((l, i) => {
-                const sv = srvFor(i); const pd = sv && Number(sv.discount_amount) > 0 ? sv : null; const promo = ITEM_BY_ID[l.itemId]?.promotion; const isPromo = promo?.type === 1 && !!promo.discount; return (
-                  <React.Fragment key={l.key}>
-                    <div className="cart-grid cart-row">
-                      <button className={`cart-name ${showImages ? "with-thumb" : ""}`} onClick={() => setModal({ name: "item", line: l })} title={tr("Edit item")}>
-                        {showImages && (() => { const it = ITEM_BY_ID[l.itemId]; return it ? <ItemThumb item={it} size="sm" tint={catById[it.cat]?.tint} /> : null; })()}
-                        <span className="txt">{ITEM_BY_ID[l.itemId] ? itemName(ITEM_BY_ID[l.itemId]) : l.name}
-                          {pd && <span className={`promo-tag ${isPromo ? "" : "disc"}`} title={isPromo ? promo?.text || "" : ""}>{isPromo ? tr("PROMO") : tr("Discount")} · {discLabel(pd.discount)}</span>}
-                          {(l.mods.length > 0 || l.note || l.cooking) && (
-                            <small>{[...l.mods.map((m) => m.name), l.note ? `“${l.note}”` : "", l.cooking && l.cooking !== "New" ? tr(l.cooking) : ""].filter(Boolean).join(", ")}</small>
-                          )}</span>
-                      </button>
-                      <span className="r num col-price" title={l.priceEdited ? tr("Price changed for this customer") : ""} style={l.priceEdited ? { color: "var(--warn-ink)", fontWeight: 800 } : null}>
-                        {pd ? <><s className="was">{money(lineUnit(l))}</s>{money(Number(pd.line_total) / Number(pd.qty))}</> : <>{money(lineUnit(l))}{l.priceEdited ? "*" : ""}</>}
-                      </span>
-                      <Qty value={l.qty} onChange={(q) => setLineQty(l.key, q)} />
-                      <span className="r num" style={{ fontWeight: 800 }}>{pd ? <><s className="was">{money(lineUnit(l) * l.qty)}</s>{cur(pd.line_total)}</> : cur(lineTotal(l))}</span>
-                      <button className="del" onClick={() => removeLine(l.key)} aria-label={tr("Remove {name}", { name: l.name })}><Trash2 size={16} /></button>
-                    </div>
-                    {(sv?.free || []).map((f, fi) => (
-                      <div key={`${l.key}-free-${fi}`} className="cart-grid cart-row free-row" title={promo?.text || ""}>
-                        <span className="cart-name"><span className="txt">{ITEM_BY_ID[f.food_menu_id] ? itemName(ITEM_BY_ID[f.food_menu_id]) : f.name}<span className="free-tag">{tr("FREE")}</span>
-                          {promo?.text && <small>{promo.text}</small>}</span></span>
-                        <span className="r num col-price">{money(0)}</span>
-                        <span className="num" style={{ textAlign: "center", fontWeight: 800 }}>{Number(f.qty)}</span>
-                        <span className="r num" style={{ fontWeight: 800 }}>{money(0)}</span>
-                        <span />
-                      </div>
-                    ))}
-                  </React.Fragment>
-                );
-              })}
+              ) : cart.map((l, i) => { const sv = srvFor(i); const pd = sv && Number(sv.discount_amount) > 0 ? sv : null; const promo = ITEM_BY_ID[l.itemId]?.promotion; const isPromo = promo?.type === 1 && !!promo.discount; return (
+                <React.Fragment key={l.key}>
+                <div className="cart-grid cart-row">
+                  <button className={`cart-name ${showImages ? "with-thumb" : ""}`} onClick={() => setModal({ name: "item", line: l })} title={tr("Edit item")}>
+                    {showImages && (() => { const it = ITEM_BY_ID[l.itemId]; return it ? <ItemThumb item={it} size="sm" tint={catById[it.cat]?.tint} /> : null; })()}
+                    <span className="txt">{ITEM_BY_ID[l.itemId] ? itemName(ITEM_BY_ID[l.itemId]) : l.name}
+                    {pd && <span className={`promo-tag ${isPromo ? "" : "disc"}`} title={isPromo ? promo?.text || "" : ""}>{isPromo ? tr("PROMO") : tr("Discount")} · {discLabel(pd.discount)}</span>}
+                    {(l.mods.length > 0 || l.note || l.cooking) && (
+                      <small>{[...l.mods.map((m) => m.name), l.note ? `“${l.note}”` : "", l.cooking && l.cooking !== "New" ? tr(l.cooking) : ""].filter(Boolean).join(", ")}</small>
+                    )}</span>
+                  </button>
+                  <span className="r num col-price" title={l.priceEdited ? tr("Price changed for this customer") : ""} style={l.priceEdited ? { color: "var(--warn-ink)", fontWeight: 800 } : null}>
+                    {pd ? <><s className="was">{money(lineUnit(l))}</s>{money(Number(pd.line_total) / Number(pd.qty))}</> : <>{money(lineUnit(l))}{l.priceEdited ? "*" : ""}</>}
+                  </span>
+                  <Qty value={l.qty} onChange={(q) => setLineQty(l.key, q)} />
+                  <span className="r num" style={{ fontWeight: 800 }}>{pd ? <><s className="was">{money(lineUnit(l) * l.qty)}</s>{cur(pd.line_total)}</> : cur(lineTotal(l))}</span>
+                  <button className="del" onClick={() => removeLine(l.key)} aria-label={tr("Remove {name}", { name: l.name })}><Trash2 size={16} /></button>
+                </div>
+                {(sv?.free || []).map((f, fi) => (
+                  <div key={`${l.key}-free-${fi}`} className="cart-grid cart-row free-row" title={promo?.text || ""}>
+                    <span className="cart-name"><span className="txt">{ITEM_BY_ID[f.food_menu_id] ? itemName(ITEM_BY_ID[f.food_menu_id]) : f.name}<span className="free-tag">{tr("FREE")}</span>
+                      {promo?.text && <small>{promo.text}</small>}</span></span>
+                    <span className="r num col-price">{money(0)}</span>
+                    <span className="num" style={{ textAlign: "center", fontWeight: 800 }}>{Number(f.qty)}</span>
+                    <span className="r num" style={{ fontWeight: 800 }}>{money(0)}</span>
+                    <span />
+                  </div>
+                ))}
+                </React.Fragment>
+              ); })}
             </div>
           </div>
 
@@ -1831,6 +1825,7 @@ export default function PosMainScreen({ user, onLogout = () => { }, trial = null
                 </button>
               ))}
               <button className="item-link" onClick={() => { setSheet(false); setModal({ name: "printers" }); }}><Printer size={18} />{tr("Printers on this PC")}</button>
+              <button className="item-link" style={{ color: "var(--danger)" }} onClick={() => { setSheet(false); setModal({ name: "disconnect" }); }}><Unplug size={18} />{tr("Disconnect this POS")}</button>
               <button className="item-link" onClick={toggleTheme}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}{theme === "dark" ? tr("Light mode") : tr("Dark mode")}</button>
               <div className="setting-row"><span style={{ display: "flex", gap: 8, alignItems: "center" }}><Keyboard size={16} />{tr("On-screen keyboard")}</span>
                 <input type="checkbox" checked={oskOn} onChange={(e) => setOskOn(e.target.checked)} aria-label={tr("On-screen keyboard")} /></div>
@@ -2062,6 +2057,14 @@ export default function PosMainScreen({ user, onLogout = () => { }, trial = null
 
 
       {modal?.name === "printers" && <PrintersModal onClose={() => setModal(null)} onError={onError} notify={notify} />}
+
+      {modal?.name === "disconnect" && <DisconnectModal registerOpen={!isWaiter && !!registerOpen} onClose={() => setModal(null)}
+        onCloseRegister={async () => {
+          // same as "Close register": the report is printed on the receipt printer
+          const r = await post("/v1/register/close");
+          setRegisterOpen(null);
+          await printJob(r.print_job);
+        }} />}
 
       {modal?.name === "leave" && (
         <LeaveModal exit={modal.exit} onClose={() => setModal(null)} onLeave={leave}
@@ -2322,93 +2325,93 @@ function ItemModal({ item, line, basePrice, orderType, onClose, onSave, onRemove
       </>}>
       <div className={`im-grid ${hasRight ? "two" : ""}`}>
         <div className="im-left">
-          <ItemThumb item={item} size="lg" tint={(CATEGORIES.find((c) => c.id === item.cat) || {}).tint} />
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-            <span className="muted">{item.code}{item.openPrice ? "" : ` · ${money(price)} each`}{edited && <b style={{ color: "var(--amber, #9A6400)" }}> {tr("· price changed")}</b>}</span>
-            <Qty big value={qty} onChange={(v) => setQty(Math.max(1, v))} />
-          </div>
-          {item.openPrice ? (
-            <label className="field">{tr("Price ({currency})", { currency: OUTLET.currency })}
-              <input ref={priceRef} className="input num" type="number" min="0" step="any" autoFocus value={open} onChange={(e) => setOpen(e.target.value)} placeholder={tr("Enter the price")} />
-            </label>
-          ) : (
-            <label className="field">
-              <span style={{ display: "flex", justifyContent: "space-between" }}>{tr("Price for this customer ({currency})", { currency: OUTLET.currency })}
-                {edited && <button type="button" className="link-reset" onClick={() => setEdit("")}>{tr("Use list price {price}", { price: money(listPrice) })}</button>}</span>
-              <input className="input num" type="number" min="0" step="any" value={edit === "" ? money(listPrice) : edit}
-                onFocus={(e) => e.target.select()} onChange={(e) => setEdit(e.target.value)} />
-            </label>
-          )}
-          {itemDiscountOn() && !promoDisc && !item.openPrice && (
-            <div className="field">
-              <span>{tr("Item discount")}</span>
-              <div className="disc-row">
-                <input className="input num" type="number" min="0" step="any" value={disc} onChange={(e) => setDisc(e.target.value)} placeholder="0" aria-label={tr("Item discount")} />
-                <div className="seg" role="group" aria-label={tr("Discount type")}>
-                  <button type="button" aria-pressed={discMode === "percent"} onClick={() => setDiscMode("percent")}>%</button>
-                  <button type="button" aria-pressed={discMode === "fixed"} onClick={() => setDiscMode("fixed")}>{tr("{currency} each", { currency: OUTLET.currency })}</button>
-                </div>
-                {manualOff > 0 && <b className="num disc-amt">−{money(manualOff)}</b>}
-              </div>
-              {discBad && <span className="disc-err" role="alert">{discMode === "percent" ? tr("A percentage cannot be more than 100%.") : tr("Discount cannot be more than the item price.")}</span>}
+      <ItemThumb item={item} size="lg" tint={(CATEGORIES.find((c) => c.id === item.cat) || {}).tint} />
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+        <span className="muted">{item.code}{item.openPrice ? "" : ` · ${money(price)} each`}{edited && <b style={{ color: "var(--amber, #9A6400)" }}> {tr("· price changed")}</b>}</span>
+        <Qty big value={qty} onChange={(v) => setQty(Math.max(1, v))} />
+      </div>
+      {item.openPrice ? (
+        <label className="field">{tr("Price ({currency})", { currency: OUTLET.currency })}
+          <input ref={priceRef} className="input num" type="number" min="0" step="any" autoFocus value={open} onChange={(e) => setOpen(e.target.value)} placeholder={tr("Enter the price")} />
+        </label>
+      ) : (
+        <label className="field">
+          <span style={{ display: "flex", justifyContent: "space-between" }}>{tr("Price for this customer ({currency})", { currency: OUTLET.currency })}
+            {edited && <button type="button" className="link-reset" onClick={() => setEdit("")}>{tr("Use list price {price}", { price: money(listPrice) })}</button>}</span>
+          <input className="input num" type="number" min="0" step="any" value={edit === "" ? money(listPrice) : edit}
+            onFocus={(e) => e.target.select()} onChange={(e) => setEdit(e.target.value)} />
+        </label>
+      )}
+      {itemDiscountOn() && !promoDisc && !item.openPrice && (
+        <div className="field">
+          <span>{tr("Item discount")}</span>
+          <div className="disc-row">
+            <input className="input num" type="number" min="0" step="any" value={disc} onChange={(e) => setDisc(e.target.value)} placeholder="0" aria-label={tr("Item discount")} />
+            <div className="seg" role="group" aria-label={tr("Discount type")}>
+              <button type="button" aria-pressed={discMode === "percent"} onClick={() => setDiscMode("percent")}>%</button>
+              <button type="button" aria-pressed={discMode === "fixed"} onClick={() => setDiscMode("fixed")}>{tr("{currency} each", { currency: OUTLET.currency })}</button>
             </div>
-          )}
-          <label className="field">{tr("Unit price with modifiers")}<input className="input num" readOnly value={money(unit)} /></label>
-          <label className="field"><span style={{ display: "flex", gap: 6, alignItems: "center" }}><StickyNote size={14} />{tr("Preparation Note")}</span>
-            <textarea className="input" placeholder={tr("e.g. less spicy, sauce on the side")} value={note} onChange={(e) => setNote(e.target.value)} />
-          </label>
+            {manualOff > 0 && <b className="num disc-amt">−{money(manualOff)}</b>}
+          </div>
+          {discBad && <span className="disc-err" role="alert">{discMode === "percent" ? tr("A percentage cannot be more than 100%.") : tr("Discount cannot be more than the item price.")}</span>}
+        </div>
+      )}
+      <label className="field">{tr("Unit price with modifiers")}<input className="input num" readOnly value={money(unit)} /></label>
+      <label className="field"><span style={{ display: "flex", gap: 6, alignItems: "center" }}><StickyNote size={14} />{tr("Preparation Note")}</span>
+        <textarea className="input" placeholder={tr("e.g. less spicy, sauce on the side")} value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
         </div>
         {hasRight && (
           <div className="im-right">
-            {promo && (promo.type === 1 || promo.type === 2) && (
-              <div className="promo-box" aria-label={tr("Promotion")}>
-                <b className="t">{tr("PROMO")}{promo.text ? ` · ${promo.text}` : ""}</b>
-                {promo.type === 1 ? <>
-                  <div className="row"><span>{tr("Discount")} ({discLabel(promo.discount)})</span><b className="num">−{money(promoOff)}</b></div>
-                  <div className="row"><span>{tr("Price after discount")}</span><b className="num">{money((price * q1 - promoOff) / q1)} {tr("each")}</b></div>
-                </> : <>
-                  <div className="row"><span>{tr("Buy")}: {item.name}</span><b className="num">{promo.buy_qty} {tr("qty")}</b></div>
-                  <div className="row"><span>{tr("Get free")}: {freeItem ? freeItem.name : ""}</span><b className="num">{promo.free_qty} {tr("qty")}</b></div>
-                  <div className="row"><span>{tr("Free with this order")}</span><b className="num">{freeQty}{freeQty === 0 && promo.buy_qty > q1 ? ` · ${tr("add {n} more", { n: promo.buy_qty - q1 })}` : ""}</b></div>
-                </>}
-              </div>
-            )}
-            {(item.comboGroups || []).map((g) => (
-              <div key={g.group_name} className="combo-group">
-                <div className="field">{g.group_name}</div>
-                <div className="mod-grid">
-                  {g.options.map((o) => {
-                    const k = orderType === "delivery" ? "delivery" : orderType === "take" ? "take_away" : "dine_in";
-                    const extra = Number(o.prices?.[k]) || 0;
-                    return (
-                      <button key={o.food_menu_id} className="mod" aria-pressed={combo.includes(o.food_menu_id)} onClick={() => pickCombo(g, o.food_menu_id)}>
-                        <span>{o.qty > 1 ? `${o.qty} × ` : ""}{o.name}</span><span className="num">{extra ? `+${money(extra)}` : tr("Included")}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-            {item.modifiers.length > 0 && <>
-              <div className="field" style={{ marginBottom: 6 }}>{tr("Modifiers")}</div>
-              <div className="mod-grid">
-                {item.modifiers.map((m) => {
-                  const sel = mods.find((x) => x.id === m.id);
-                  const tag = m.openPrice ? (sel && sel.entered !== "" ? `+${money(sel.price)}` : tr("Enter price")) : m.price ? `+${money(m.price)}` : tr("Free");
-                  return (
-                    <button key={m.id} className="mod" aria-pressed={!!sel} onClick={() => toggle(m)}>
-                      <span>{m.name}</span><span className="num">{tag}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {mods.filter((x) => x.openPrice).map((x) => (
-                <label key={x.id} className="field" style={{ marginTop: 8 }}>{tr("Price for {name} ({currency})", { name: x.name, currency: OUTLET.currency })}
-                  <input ref={askMod === x.id ? modPriceRef : null} className="input num" type="number" min="0" step="any" value={x.entered ?? String(x.price)}
-                    onChange={(e) => setModPrice(x.id, e.target.value)} placeholder={tr("Enter the price")} aria-label={tr("Price for {name} ({currency})", { name: x.name, currency: OUTLET.currency })} />
-                </label>
-              ))}
-            </>}
+      {promo && (promo.type === 1 || promo.type === 2) && (
+        <div className="promo-box" aria-label={tr("Promotion")}>
+          <b className="t">{tr("PROMO")}{promo.text ? ` · ${promo.text}` : ""}</b>
+          {promo.type === 1 ? <>
+            <div className="row"><span>{tr("Discount")} ({discLabel(promo.discount)})</span><b className="num">−{money(promoOff)}</b></div>
+            <div className="row"><span>{tr("Price after discount")}</span><b className="num">{money((price * q1 - promoOff) / q1)} {tr("each")}</b></div>
+          </> : <>
+            <div className="row"><span>{tr("Buy")}: {item.name}</span><b className="num">{promo.buy_qty} {tr("qty")}</b></div>
+            <div className="row"><span>{tr("Get free")}: {freeItem ? freeItem.name : ""}</span><b className="num">{promo.free_qty} {tr("qty")}</b></div>
+            <div className="row"><span>{tr("Free with this order")}</span><b className="num">{freeQty}{freeQty === 0 && promo.buy_qty > q1 ? ` · ${tr("add {n} more", { n: promo.buy_qty - q1 })}` : ""}</b></div>
+          </>}
+        </div>
+      )}
+      {(item.comboGroups || []).map((g) => (
+        <div key={g.group_name} className="combo-group">
+          <div className="field">{g.group_name}</div>
+          <div className="mod-grid">
+            {g.options.map((o) => {
+              const k = orderType === "delivery" ? "delivery" : orderType === "take" ? "take_away" : "dine_in";
+              const extra = Number(o.prices?.[k]) || 0;
+              return (
+                <button key={o.food_menu_id} className="mod" aria-pressed={combo.includes(o.food_menu_id)} onClick={() => pickCombo(g, o.food_menu_id)}>
+                  <span>{o.qty > 1 ? `${o.qty} × ` : ""}{o.name}</span><span className="num">{extra ? `+${money(extra)}` : tr("Included")}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      {item.modifiers.length > 0 && <>
+        <div className="field" style={{ marginBottom: 6 }}>{tr("Modifiers")}</div>
+        <div className="mod-grid">
+          {item.modifiers.map((m) => {
+            const sel = mods.find((x) => x.id === m.id);
+            const tag = m.openPrice ? (sel && sel.entered !== "" ? `+${money(sel.price)}` : tr("Enter price")) : m.price ? `+${money(m.price)}` : tr("Free");
+            return (
+              <button key={m.id} className="mod" aria-pressed={!!sel} onClick={() => toggle(m)}>
+                <span>{m.name}</span><span className="num">{tag}</span>
+              </button>
+            );
+          })}
+        </div>
+        {mods.filter((x) => x.openPrice).map((x) => (
+          <label key={x.id} className="field" style={{ marginTop: 8 }}>{tr("Price for {name} ({currency})", { name: x.name, currency: OUTLET.currency })}
+            <input ref={askMod === x.id ? modPriceRef : null} className="input num" type="number" min="0" step="any" value={x.entered ?? String(x.price)}
+              onChange={(e) => setModPrice(x.id, e.target.value)} placeholder={tr("Enter the price")} aria-label={tr("Price for {name} ({currency})", { name: x.name, currency: OUTLET.currency })} />
+          </label>
+        ))}
+      </>}
           </div>
         )}
       </div>
@@ -2488,10 +2491,8 @@ function PaymentModal({ due: dueIn, totals: totalsIn, adjust, onAdjust, chargeLa
     if (adjBlock) return setErr(adjBlock);
     if (blocked) return setErr(blocked);
     const cash = fl.find((l) => l.cash);
-    onPay({
-      payments: fl.map((l) => ({ payment_method_id: l.id, amount: l.amount })), given: cash ? cash.given : "", reference: reference.trim(),
-      ...(onAdjust ? { discount: amountStr(odisc), charge: amountStr(ochg) } : {})
-    });
+    onPay({ payments: fl.map((l) => ({ payment_method_id: l.id, amount: l.amount })), given: cash ? cash.given : "", reference: reference.trim(),
+      ...(onAdjust ? { discount: amountStr(odisc), charge: amountStr(ochg) } : {}) });
   };
   const adjRow = (lbl, v, setV, amt, sign, aria) => (
     <div className="adj">
@@ -2614,7 +2615,7 @@ const NATIONAL = [
 ];
 // what printSaleByAjax needs to send a standard (B2B) ZATCA invoice with the buyer's details
 const B2B_NEEDS = [["name", "Name"], ["trn_number", "TRN"], ["postal_code", "Postal code"], ["street", "Street"], ["building_no", "Building no"],
-["secondary_no", "Secondary no"], ["district", "District"], ["city", "City"]];
+  ["secondary_no", "Secondary no"], ["district", "District"], ["city", "City"]];
 
 function CustomerModal({ edit, onClose, onSave, onError }) {
   const empty = { name: "", phone: "", email: "", trn_number: "", cr_number: "", default_discount: "", gst_number: "", same_or_diff_state: "", address: "", national_address: {} };
@@ -2643,10 +2644,8 @@ function CustomerModal({ edit, onClose, onSave, onError }) {
     setF((x) => ({ ...x, address: id === "new" ? "" : (addresses.find((a) => String(a.id) === id)?.address || "") }));
   };
   const na = f.national_address || {};
-  const val = {
-    name: f.name, trn_number: f.trn_number, postal_code: na.postal_code, street: na.street_en || na.street_ar, building_no: na.building_no,
-    secondary_no: na.secondary_no, district: na.district_en || na.district_ar, city: na.city_en || na.city_ar
-  };
+  const val = { name: f.name, trn_number: f.trn_number, postal_code: na.postal_code, street: na.street_en || na.street_ar, building_no: na.building_no,
+    secondary_no: na.secondary_no, district: na.district_en || na.district_ar, city: na.city_en || na.city_ar };
   const missing = B2B_NEEDS.filter(([k]) => !String(val[k] || "").trim()).map(([, l]) => l);
 
   const save = async () => {
@@ -2781,7 +2780,7 @@ function OpenRegisterModal({ onClose, onOpened, onError, gate = false, onLogout,
     finally { setSaving(false); }
   };
   return (
-    <Modal title={tr("Open register")} onClose={onClose || (() => { })} size="sm" closable={!gate}
+    <Modal title={tr("Open register")} onClose={onClose || (() => {})} size="sm" closable={!gate}
       footer={<>
         {gate ? <button className="btn" onClick={onLogout}><LogOut size={16} />{tr("Log out")}</button> : <button className="btn" onClick={onClose}>{tr("Later")}</button>}
         <button className="btn primary" disabled={!methods || saving} onClick={open}>{saving ? <Loader2 size={16} className="spin" /> : <Wallet size={16} />}Open register</button>
@@ -2871,17 +2870,17 @@ function SelfOrdersModal({ onClose, onError, onAccept, onDecline, onModify }) {
           <input className="input" placeholder={tr("Search customer, mobile number or token")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Search")} style={{ marginBottom: 8 }} />
           {data === null ? <p className="muted" style={{ display: "flex", gap: 8, alignItems: "center" }}><Loader2 size={16} className="spin" />{tr("Loading…")}</p>
             : list.length === 0 ? <p className="muted">{tr("No new orders.")}</p> : (
-              <div className="list">
-                {list.map((r) => (
-                  <button key={r.id} className="list-row so-row" data-id={r.id} aria-pressed={selId === r.id} onClick={() => setSelId(r.id)}>
-                    <span style={{ minWidth: 0, textAlign: "start" }}><b className="num">{r.order_number || r.sale_no}</b>{r.token_number ? ` · ${tr("Token")} ${r.token_number}` : ""} · {typeName(r)}
-                      <div className="muted" style={{ fontSize: 12 }}>{r.customer?.name}{r.customer?.phone ? ` (${r.customer.phone})` : ""}{r.tables_text ? ` · ${tr("Table {name}", { name: r.tables_text })}` : ""}</div>
-                      <div className="muted" style={{ fontSize: 12 }}>{r.date_time || ""}</div></span>
-                    <b className="num" style={{ flex: "none" }}>{money(r.total_payable)}</b>
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="list">
+              {list.map((r) => (
+                <button key={r.id} className="list-row so-row" data-id={r.id} aria-pressed={selId === r.id} onClick={() => setSelId(r.id)}>
+                  <span style={{ minWidth: 0, textAlign: "start" }}><b className="num">{r.order_number || r.sale_no}</b>{r.token_number ? ` · ${tr("Token")} ${r.token_number}` : ""} · {typeName(r)}
+                    <div className="muted" style={{ fontSize: 12 }}>{r.customer?.name}{r.customer?.phone ? ` (${r.customer.phone})` : ""}{r.tables_text ? ` · ${tr("Table {name}", { name: r.tables_text })}` : ""}</div>
+                    <div className="muted" style={{ fontSize: 12 }}>{r.date_time || ""}</div></span>
+                  <b className="num" style={{ flex: "none" }}>{money(r.total_payable)}</b>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="so-detail">
           <h3 style={{ margin: "0 0 8px", fontSize: 16 }}>{tr("Order Details")}</h3>
@@ -3177,20 +3176,20 @@ function RecentSalesModal({ initial, onClose, onError, onReprint, canRefund, onP
       </div>
       {list === null ? <p className="muted" style={{ display: "flex", gap: 8, alignItems: "center" }}><Loader2 size={16} className="spin" />{tr("Loading…")}</p>
         : list.length === 0 ? <p className="muted">{date === today() && !q ? tr("No sales yet today.") : tr("No sales found.")}</p> : (
-          <div className="list recent-list">
-            {list.map((s) => (
-              <div key={s.id} className="list-row">
-                <span style={{ minWidth: 0 }}><b className="num">{s.sale_no}</b> · {typeName(s)}{s.tables_text ? ` · ${s.tables_text}` : ""} · {s.customer?.name}
-                  {s.refund && <> <span className="tag cn" title={`-${money(s.refund.total)}`}>{s.refund.refund_no || tr("Credit note")}</span></>}
-                  <div className="muted" style={{ fontSize: 12 }}>{s.cashier ? `${s.cashier} · ` : ""}{s.date_time}{Number(s.due_amount) > 0 ? ` · ${tr("Due")} ${money(s.due_amount)}` : ""}</div></span>
-                <span style={{ display: "flex", gap: 8, alignItems: "center", flex: "none" }}><b className="num">{cur(s.total_payable ?? s.totals?.total_payable)}</b>
-                  <button className="btn" onClick={() => view(s.id)}><Eye size={16} />{tr("View")}</button>
-                  {cnbtn(s)}
-                  {pbtn(s.id)}</span>
-              </div>
-            ))}
-          </div>
-        )}
+        <div className="list recent-list">
+          {list.map((s) => (
+            <div key={s.id} className="list-row">
+              <span style={{ minWidth: 0 }}><b className="num">{s.sale_no}</b> · {typeName(s)}{s.tables_text ? ` · ${s.tables_text}` : ""} · {s.customer?.name}
+                {s.refund && <> <span className="tag cn" title={`-${money(s.refund.total)}`}>{s.refund.refund_no || tr("Credit note")}</span></>}
+                <div className="muted" style={{ fontSize: 12 }}>{s.cashier ? `${s.cashier} · ` : ""}{s.date_time}{Number(s.due_amount) > 0 ? ` · ${tr("Due")} ${money(s.due_amount)}` : ""}</div></span>
+              <span style={{ display: "flex", gap: 8, alignItems: "center", flex: "none" }}><b className="num">{cur(s.total_payable ?? s.totals?.total_payable)}</b>
+                <button className="btn" onClick={() => view(s.id)}><Eye size={16} />{tr("View")}</button>
+                {cnbtn(s)}
+                {pbtn(s.id)}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </Modal>
   );
 }
@@ -3415,35 +3414,35 @@ function PreOrdersModal({ initialStatus = "", onClose, onError, notify, onPrintJ
       </div>
       {list === null ? <p className="muted" style={{ display: "flex", gap: 8, alignItems: "center" }}><Loader2 size={16} className="spin" />{tr("Loading…")}</p>
         : list.length === 0 ? <p className="muted">{status === "upcoming" ? tr("No pre-orders due in the next 24 hours") : status === "expired" ? tr("No expired pre-orders") : tr("No pre-orders found")}</p> : (
-          <div className="list">
-            {list.map((po) => (
-              <div key={po.id} className="list-row po-row">
-                <span style={{ minWidth: 0 }}><b className="num">{po.pre_order_no}</b> <span className={`tag po${po.status}`}>{tr(PO_STATUS[po.status])}</span>
-                  <div className="muted" style={{ fontSize: 12 }}>{po.customer?.name}{po.customer?.phone ? ` · ${po.customer.phone}` : ""} · {po.order_type === "delivery" ? tr("Delivery") : tr("Pickup")}{po.delivery_partner ? ` · ${po.delivery_partner.name}` : ""}
-                    {po.converted_sale_no ? ` · ${tr("Invoice {n}", { n: po.converted_sale_no })}` : ""}</div></span>
-                <span style={{ fontSize: 13 }}>{po.delivery_date}{po.delivery_time ? ` ${po.delivery_time}` : ""}<div style={{ fontSize: 12 }}>{remaining(po)}</div></span>
-                <span className="num" style={{ textAlign: "end" }}><b>{cur(po.total_payable)}</b>
-                  {po.status !== 3 && po.due_amount > 0 && <div className="muted" style={{ fontSize: 12 }}>{tr("Due")} {money(po.due_amount)}</div>}</span>
-                {status === "expired" ? (
-                  // expired: change the time / items, or delete it
-                  <span className="po-acts">
-                    <button className="btn primary" disabled={!!busy} onClick={() => edit(po)}>{busy === `e${po.id}` ? <Loader2 size={16} className="spin" /> : <Pencil size={16} />}{tr("Edit")}</button>
-                    <button className="btn danger" disabled={!!busy} onClick={() => remove(po)}>{busy === `x${po.id}` ? <Loader2 size={16} className="spin" /> : <Trash2 size={16} />}{tr("Delete")}</button>
-                  </span>
-                ) : (
-                  <span className="po-acts">
-                    {po.when === "upcoming" && <button className="btn primary" disabled={!!busy} onClick={() => kot(po)}>{busy === `k${po.id}` ? <Loader2 size={16} className="spin" /> : <ChefHat size={16} />}{tr("Print KOT")}</button>}
-                    {po.status !== 3 && <button className="btn" disabled={!!busy} onClick={() => edit(po)}>{busy === `e${po.id}` ? <Loader2 size={16} className="spin" /> : <Pencil size={16} />}{tr("Edit")}</button>}
-                    <button className="btn" disabled={!!busy} onClick={() => draft(po)}>{busy === `d${po.id}` ? <Loader2 size={16} className="spin" /> : <Printer size={16} />}{tr("Draft")}</button>
-                    {po.status === 1 && <button className="btn" disabled={!!busy} onClick={() => prepare(po)}><ChefHat size={16} />{tr("Start preparing")}</button>}
-                    {po.status === 2 && <button className="btn ok" disabled={!!busy} onClick={() => setView({ name: "deliver", po })}><Check size={16} />{tr("Mark delivered")}</button>}
-                    {po.status !== 3 && !po.is_converted && <button className="btn" disabled={!!busy} onClick={() => remove(po)} aria-label={tr("Delete")} title={tr("Delete")}><Trash2 size={16} /></button>}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+        <div className="list">
+          {list.map((po) => (
+            <div key={po.id} className="list-row po-row">
+              <span style={{ minWidth: 0 }}><b className="num">{po.pre_order_no}</b> <span className={`tag po${po.status}`}>{tr(PO_STATUS[po.status])}</span>
+                <div className="muted" style={{ fontSize: 12 }}>{po.customer?.name}{po.customer?.phone ? ` · ${po.customer.phone}` : ""} · {po.order_type === "delivery" ? tr("Delivery") : tr("Pickup")}{po.delivery_partner ? ` · ${po.delivery_partner.name}` : ""}
+                  {po.converted_sale_no ? ` · ${tr("Invoice {n}", { n: po.converted_sale_no })}` : ""}</div></span>
+              <span style={{ fontSize: 13 }}>{po.delivery_date}{po.delivery_time ? ` ${po.delivery_time}` : ""}<div style={{ fontSize: 12 }}>{remaining(po)}</div></span>
+              <span className="num" style={{ textAlign: "end" }}><b>{cur(po.total_payable)}</b>
+                {po.status !== 3 && po.due_amount > 0 && <div className="muted" style={{ fontSize: 12 }}>{tr("Due")} {money(po.due_amount)}</div>}</span>
+              {status === "expired" ? (
+              // expired: change the time / items, or delete it
+              <span className="po-acts">
+                <button className="btn primary" disabled={!!busy} onClick={() => edit(po)}>{busy === `e${po.id}` ? <Loader2 size={16} className="spin" /> : <Pencil size={16} />}{tr("Edit")}</button>
+                <button className="btn danger" disabled={!!busy} onClick={() => remove(po)}>{busy === `x${po.id}` ? <Loader2 size={16} className="spin" /> : <Trash2 size={16} />}{tr("Delete")}</button>
+              </span>
+              ) : (
+              <span className="po-acts">
+                {po.when === "upcoming" && <button className="btn primary" disabled={!!busy} onClick={() => kot(po)}>{busy === `k${po.id}` ? <Loader2 size={16} className="spin" /> : <ChefHat size={16} />}{tr("Print KOT")}</button>}
+                {po.status !== 3 && <button className="btn" disabled={!!busy} onClick={() => edit(po)}>{busy === `e${po.id}` ? <Loader2 size={16} className="spin" /> : <Pencil size={16} />}{tr("Edit")}</button>}
+                <button className="btn" disabled={!!busy} onClick={() => draft(po)}>{busy === `d${po.id}` ? <Loader2 size={16} className="spin" /> : <Printer size={16} />}{tr("Draft")}</button>
+                {po.status === 1 && <button className="btn" disabled={!!busy} onClick={() => prepare(po)}><ChefHat size={16} />{tr("Start preparing")}</button>}
+                {po.status === 2 && <button className="btn ok" disabled={!!busy} onClick={() => setView({ name: "deliver", po })}><Check size={16} />{tr("Mark delivered")}</button>}
+                {po.status !== 3 && !po.is_converted && <button className="btn" disabled={!!busy} onClick={() => remove(po)} aria-label={tr("Delete")} title={tr("Delete")}><Trash2 size={16} /></button>}
+              </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </Modal>
   );
 }
@@ -3499,11 +3498,9 @@ function PreOrderForm({ po, customers, onPartnerCustomer, onSearchCustomers, onC
   const [advMethod, setAdvMethod] = useState(po?.advance_payment_method_id || PAYMENT_METHODS.find((m) => m.cash)?.id || PAYMENT_METHODS[0]?.id);
   const [lines, setLines] = useState(() => (po?.items || []).map((l, k) => {
     const it = ITEM_BY_ID[l.food_menu_id];
-    return {
-      key: `s${k}`, itemId: l.food_menu_id, name: l.name, qty: l.qty, note: l.note, price: l.unit_price, keep: true,
+    return { key: `s${k}`, itemId: l.food_menu_id, name: l.name, qty: l.qty, note: l.note, price: l.unit_price, keep: true,
       openPrice: !!it?.openPrice, mods: l.modifiers.map((m) => ({ id: m.id, name: m.name, price: m.price, openPrice: !!it?.modifiers.find((x) => x.id === m.id)?.openPrice, entered: String(m.price) })),
-      allMods: it?.modifiers || []
-    };
+      allMods: it?.modifiers || [] };
   }));
   const [search, setSearch] = useState("");
   const [cat, setCat] = useState("all");                      // category filter of the item list
@@ -3526,10 +3523,8 @@ function PreOrderForm({ po, customers, onPartnerCustomer, onSearchCustomers, onC
   const add = (it) => setLines((ls) => {
     const same = !it.openPrice && ls.find((l) => l.itemId === it.id && !l.openPrice && !l.mods.length && Number(l.price) === Number(it.prices.dine_in));
     if (same) return ls.map((l) => (l === same ? { ...l, qty: l.qty + 1 } : l));
-    return [...ls, {
-      key: `n${Date.now()}${Math.random()}`, itemId: it.id, name: it.name, qty: 1, note: "", price: it.openPrice ? 0 : it.prices.dine_in,
-      openPrice: it.openPrice, entered: "", keep: false, mods: [], allMods: it.modifiers
-    }];
+    return [...ls, { key: `n${Date.now()}${Math.random()}`, itemId: it.id, name: it.name, qty: 1, note: "", price: it.openPrice ? 0 : it.prices.dine_in,
+    openPrice: it.openPrice, entered: "", keep: false, mods: [], allMods: it.modifiers }];
   });
   const upd = (key, patch) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const toggleMod = (l, m) => upd(l.key, { mods: l.mods.some((x) => x.id === m.id) ? l.mods.filter((x) => x.id !== m.id) : [...l.mods, { ...m, entered: m.openPrice ? "" : String(m.price) }] });
@@ -3733,10 +3728,8 @@ function PrinterEditModal({ label, route, onBack, onClose, onSave, notify }) {
   const [scanNet, setScanNet] = useState("");         // other network to search, e.g. 192.168.10
   const [busy, setBusy] = useState(null);             // "win" | "scan" | "test" | "save"
   const [err, setErr] = useState("");
-  const routeNow = () => (mode === "server" ? null : {
-    ...(mode === "network" ? { mode, ip: ip.trim(), port: Number(port) || 9100 }
-      : mode === "winprinter" ? { mode, name } : { mode, path: share.trim() }), type: ptype
-  });
+  const routeNow = () => (mode === "server" ? null : { ...(mode === "network" ? { mode, ip: ip.trim(), port: Number(port) || 9100 }
+    : mode === "winprinter" ? { mode, name } : { mode, path: share.trim() }), type: ptype });
 
   const findWindows = async () => { setBusy("win"); setErr(""); try { setWinList(await listWindowsPrinters()); } catch (e) { setErr(e.message); setWinList([]); } finally { setBusy(null); } };
   const findNetwork = async () => {
@@ -3798,17 +3791,17 @@ function PrinterEditModal({ label, route, onBack, onClose, onSave, notify }) {
         </div>
         {!winList ? <p className="muted" style={{ display: "flex", gap: 8, alignItems: "center" }}><Loader2 size={16} className="spin" />{tr("Searching…")}</p>
           : winList.length === 0 ? <p className="muted">{tr("No printers are installed in Windows. Install the printer's driver (or the \"Generic / Text Only\" driver) first.")}</p> : (
-            <div className="list">
-              {winList.map((p) => (
-                <button key={p.name} className="list-row so-row" aria-pressed={name === p.name} onClick={() => setName(p.name)}>
-                  <span style={{ minWidth: 0, textAlign: "start" }}><b>{p.name}</b>
-                    {p.usb && <span className="tag new" style={{ marginInlineStart: 6 }}>USB</span>}{p.isDefault && <span className="tag" style={{ marginInlineStart: 6 }}>{tr("Default")}</span>}
-                    <div className="muted" style={{ fontSize: 12 }}>{[p.port, p.driver, p.shared ? tr("shared as {name}", { name: p.share }) : ""].filter(Boolean).join(" · ")}</div></span>
-                  {name === p.name ? <Check size={18} color="var(--brand)" /> : <span className="muted">{tr("Use")}</span>}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="list">
+            {winList.map((p) => (
+              <button key={p.name} className="list-row so-row" aria-pressed={name === p.name} onClick={() => setName(p.name)}>
+                <span style={{ minWidth: 0, textAlign: "start" }}><b>{p.name}</b>
+                  {p.usb && <span className="tag new" style={{ marginInlineStart: 6 }}>USB</span>}{p.isDefault && <span className="tag" style={{ marginInlineStart: 6 }}>{tr("Default")}</span>}
+                  <div className="muted" style={{ fontSize: 12 }}>{[p.port, p.driver, p.shared ? tr("shared as {name}", { name: p.share }) : ""].filter(Boolean).join(" · ")}</div></span>
+                {name === p.name ? <Check size={18} color="var(--brand)" /> : <span className="muted">{tr("Use")}</span>}
+              </button>
+            ))}
+          </div>
+        )}
       </>}
 
       {mode === "share" && <>
@@ -3827,6 +3820,44 @@ function PrinterEditModal({ label, route, onBack, onClose, onSave, notify }) {
         </div>
       )}
 
+      {err && <p role="alert" style={{ color: "var(--danger)", fontSize: 13, fontWeight: 600 }}>{err}</p>}
+    </Modal>
+  );
+}
+
+// Disconnect this PC from the outlet: logs out and removes the device registration from this PC (device.dat).
+// The app goes back to "Activate this POS" and needs a NEW device key from the web app (Settings -> POS Devices).
+// Printer choices on this PC (printers.json) are kept. A cashier's open register is closed first (report printed),
+// in the same step, so it is never left open on a till that is no longer connected.
+function DisconnectModal({ registerOpen, onClose, onCloseRegister }) {
+  const [word, setWord] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const WORD = "DISCONNECT";
+  const typed = word.trim().toUpperCase() === WORD;
+  const go = async () => {
+    if (!typed) return;
+    setBusy(true); setErr("");
+    try {
+      if (registerOpen) {
+        try { await onCloseRegister(); }
+        catch (e) { if (e?.code !== "REGISTER_CLOSED") throw e; }      // already closed elsewhere: fine
+      }
+      await window.electronAPI?.device?.reset();       // logout + forget this PC's registration
+      window.location.reload();                         // start again: the app opens the activation screen
+    } catch (e) { setErr(e?.message || tr("Something went wrong.")); setBusy(false); }
+  };
+  return (
+    <Modal title={tr("Disconnect this POS")} onClose={() => !busy && onClose()} closable={!busy} size="sm"
+      footer={<><button className="btn" disabled={busy} onClick={onClose}>{tr("Cancel")}</button>
+        <button className="btn danger" disabled={busy || !typed} onClick={go}>
+          {busy ? <Loader2 size={16} className="spin" /> : <Unplug size={16} />}{registerOpen ? tr("Close register & disconnect") : tr("Disconnect")}</button></>}>
+      <p style={{ marginTop: 0 }}>{tr("This PC is logged out and removed from the outlet. To use it again you need a new device key from the web app (Settings → POS Devices → Generate Key).")}</p>
+      {registerOpen && <p style={{ fontWeight: 600, color: "var(--warn-ink)" }}>{tr("Your register is open: it is closed first and the register report is printed.")}</p>}
+      <p className="muted" style={{ fontSize: 13 }}>{tr("Orders, sales and printer settings are not deleted.")}</p>
+      <label className="field">{tr("Type {word} to confirm", { word: WORD })}
+        <input className="input" autoFocus value={word} onChange={(e) => setWord(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} aria-label={tr("Type {word} to confirm", { word: WORD })} />
+      </label>
       {err && <p role="alert" style={{ color: "var(--danger)", fontSize: 13, fontWeight: 600 }}>{err}</p>}
     </Modal>
   );
