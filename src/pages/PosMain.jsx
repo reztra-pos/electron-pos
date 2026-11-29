@@ -677,6 +677,8 @@ const CSS_ONLINE = `
 .po-late{color:var(--danger);font-weight:700}.po-today{color:var(--warn-ink);font-weight:700}
 .po-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;min-height:0}
 .po-pick{display:flex;flex-direction:column;gap:8px;min-height:0}
+.po-cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;flex:none;scrollbar-width:thin}
+.po-cats .cat{flex:none;min-height:34px;padding:5px 12px;white-space:nowrap;font-size:12.5px}
 .po-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;overflow:auto;max-height:46vh;align-content:start}
 .po-items button{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px;text-align:start;cursor:pointer;color:inherit;font:inherit}
 .po-items button:hover{border-color:var(--brand)}.po-items button b{display:block;font-size:13px}.po-items button span{font-size:12px;color:var(--ink2)}
@@ -3492,6 +3494,7 @@ function PreOrderForm({ po, customers, onPartnerCustomer, onSearchCustomers, onC
       allMods: it?.modifiers || [] };
   }));
   const [search, setSearch] = useState("");
+  const [cat, setCat] = useState("all");                      // category filter of the item list
   const [totals, setTotals] = useState(null);
   const [calcErr, setCalcErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -3504,7 +3507,9 @@ function PreOrderForm({ po, customers, onPartnerCustomer, onSearchCustomers, onC
     return all;
   }, []);
   const t = search.trim().toLowerCase();
-  const shown = (t ? pickable.filter((i) => `${i.name} ${i.name2} ${i.code}`.toLowerCase().includes(t)) : pickable).slice(0, 120);
+  // categories that have items to pick, in the menu's order
+  const poCats = useMemo(() => CATEGORIES.filter((c) => pickable.some((i) => i.cat === c.id)), [pickable]);
+  const shown = pickable.filter((i) => (cat === "all" || i.cat === cat) && (!t || `${i.name} ${i.name2} ${i.code}`.toLowerCase().includes(t))).slice(0, 120);
   // same item again: one more of it on its line (a line with modifiers or its own price stays separate)
   const add = (it) => setLines((ls) => {
     const same = !it.openPrice && ls.find((l) => l.itemId === it.id && !l.openPrice && !l.mods.length && Number(l.price) === Number(it.prices.dine_in));
@@ -3557,7 +3562,16 @@ function PreOrderForm({ po, customers, onPartnerCustomer, onSearchCustomers, onC
         <div className="po-pick">
           <div className="ss-search" style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "0 10px" }}><Search size={15} />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("Search items")} aria-label={tr("Search items")} /></div>
+          {poCats.length > 1 && (
+            <div className="po-cats" role="tablist" aria-label={tr("Categories")}>
+              <button className="cat all" aria-pressed={cat === "all"} onClick={() => setCat("all")}>{tr("All")}</button>
+              {poCats.map((c) => (
+                <button key={c.id} className="cat" style={{ "--tint": c.tint }} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{catName(c)}</button>
+              ))}
+            </div>
+          )}
           <div className="po-items" aria-label={tr("Items")}>
+            {shown.length === 0 && <p className="muted" style={{ gridColumn: "1/-1", margin: 0 }}>{tr("No items match. Clear the search or filters to see the full menu.")}</p>}
             {shown.map((it) => (
               <button key={it.id} onClick={() => add(it)}><b>{getLang() === "ar" && it.name2 ? it.name2 : it.name}</b><span>{it.openPrice ? tr("Open price") : money(it.prices.dine_in)}</span></button>
             ))}
