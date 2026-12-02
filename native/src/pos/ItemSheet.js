@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Trash2, Check } from 'lucide-react-native';
 import { C, priceFor, comboExtra } from '../lib/catalog';
 import { money } from '../lib/format';
-import { Btn, COLORS, Field, Input, Money, Segment, Sheet, Stepper, useLayout } from '../ui';
+import { Btn, COLORS, Field, Input, Keypad, Money, Segment, Sheet, Stepper, useLayout } from '../ui';
 import { tr } from '../lib/i18n';
 
 export function ItemSheet({ pos, item, line, onClose }) {
@@ -39,6 +39,16 @@ export function ItemSheet({ pos, item, line, onClose }) {
     // empty = 0
     const setModPrice = (id, v) => setMods((ms) => ms.map((x) => (x.id === id ? { ...x, entered: v, price: Number(v) || 0 } : x)));
     const pickCombo = (g, id) => setCombo((c) => [...c.filter((x) => !g.options.some((o) => o.food_menu_id === x)), id]);
+    // open price: typed on the app's own number pad. The phone keyboard inside this sheet was slow or did not open
+    // at all on the PDA (Sunmi): autoFocus in a sliding Modal loses the keyboard request, and the system keyboard is slow.
+    const keyOpen = (k) => setOpen((v) => {
+        if (k === 'del') return v.slice(0, -1);
+        if (k === '.') return v.includes('.') ? v : (v === '' ? '0.' : v + '.');
+        const dot = v.indexOf('.');
+        if (dot >= 0 && v.length - dot > 2) return v;      // 2 decimals max
+        if (v === '0') return k;                            // no leading zero
+        return v.length >= 9 ? v : v + k;
+    });
 
     const save = () => {
         const data = {
@@ -58,7 +68,14 @@ export function ItemSheet({ pos, item, line, onClose }) {
                 <Text className="text-ink-2">{item.code}{item.openPrice ? '' : tr(" · {v1} each", { v1: money(listPrice) })}</Text>
                 <Stepper big value={qty} min={1} onChange={(v) => setQty(Math.max(1, v))} />
             </View>
-            {item.openPrice ? <Field label={tr("Price ({currency})", { currency: C.outlet.currency })} error={priceBad ? tr("Enter a valid price.") : null}><Input keyboardType="decimal-pad" value={open} onChangeText={setOpen} placeholder={tr("Enter the price")} autoFocus /></Field> : (
+            {item.openPrice ? (
+                <Field label={tr("Price ({currency})", { currency: C.outlet.currency })} error={priceBad ? tr("Enter a valid price.") : null}>
+                    <View className="h-12 rounded-xl border border-brand bg-card px-3 justify-center">
+                        <Text className={open ? 'text-[20px] font-extrabold text-ink' : 'text-[15px] text-ink-3'}>{open || tr("Enter the price")}</Text>
+                    </View>
+                    <Keypad onKey={keyOpen} className="mt-2" keyClass="h-12" />
+                </Field>
+            ) : (
                 <Field label={tr("Price ({currency})", { currency: C.outlet.currency })} error={priceBad ? tr("Enter a valid price.") : null}>
                     <View className="flex-row items-center" style={{ gap: 8 }}>
                         <Input accessibilityLabel={tr("Item price")} keyboardType="decimal-pad" value={custom ?? String(listPrice)} onChangeText={setCustom} selectTextOnFocus className="flex-1" />

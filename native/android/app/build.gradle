@@ -3,6 +3,16 @@ apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
 /**
+ * App version comes from native/package.json ("version"). Change it only there.
+ *   versionName = "2.0.1"   (shown in Android and on the POS Devices page)
+ *   versionCode = 20001     (major*10000 + minor*100 + patch; must always go up for updates)
+ */
+def appPkg = new groovy.json.JsonSlurper().parse(file("../../package.json"))
+def appVer = appPkg.version
+def appVerParts = appVer.tokenize('.').collect { it as int }
+def appVerCode = appVerParts[0] * 10000 + appVerParts[1] * 100 + appVerParts[2]
+
+/**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
  */
@@ -82,8 +92,8 @@ android {
         applicationId "com.reztra.self"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0.0"
+        versionCode appVerCode
+        versionName appVer
         flavorDimensions "app"
         productFlavors {
             pos {
