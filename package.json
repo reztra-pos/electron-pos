@@ -1,7 +1,7 @@
 {
   "name": "reztra-pos",
   "private": true,
-  "version": "2.0.1",
+  "version": "2.0.3",
   "description": "Reztra POS — Electron + React desktop app for Windows",
   "author": "Reztra",
   "type": "module",
@@ -11,7 +11,7 @@
     "dev:web": "vite",
     "build": "vite build",
     "start": "electron . --ozone-platform=x11",
-    "dist": "node scripts/make-trial.mjs off && vite build && node scripts/protect.mjs && electron-builder --win",
+    "dist": "node scripts/make-trial.mjs off && vite build && node scripts/protect.mjs && electron-builder --win --config eb-nosign.json",
     "mock-api": "node scripts/mock-api.mjs",
     "make-key": "node scripts/make-key.mjs",
     "dist:trial": "node scripts/make-trial.mjs 7 && vite build && node scripts/protect.mjs && electron-builder --win",

@@ -128,6 +128,7 @@ export function applyCatalog(boot, customers = []) {
   (boot.items || []).forEach((it) => {
     const item = mapItem(it);
     item.variations = (it.variations || []).map((v) => mapItem(v, item));
+    if (item.variations.some((v) => v.promo)) item.promo = true;   // a size has a promotion: show the dish under Promo with the PROMO tag
     ITEMS.push(item);
     ITEM_BY_ID[item.id] = item;
     item.variations.forEach((v) => { ITEM_BY_ID[v.id] = v; });
@@ -1873,7 +1874,7 @@ export default function PosMainScreen({ user, onLogout = () => {}, trial = null 
                 if (needsOptions(v)) return setModal({ name: "item", item: v });
                 addToCart(v); setModal(null);
               }}>
-                <span>{getLang() === "ar" && v.name2 ? v.name2 : v.shortName}</span><span className="num">{v.openPrice ? tr("Open price") : money(priceFor(v, orderType, partner))}</span>
+                <span>{getLang() === "ar" && v.name2 ? v.name2 : v.shortName}{v.promo && <> <span className="mini p">{tr("PROMO")}</span></>}</span><span className="num">{v.openPrice ? tr("Open price") : money(priceFor(v, orderType, partner))}</span>
               </button>
             ))}
           </div>
@@ -3088,6 +3089,7 @@ ${Number(t.due_payment) ? `<tr><td>Due paid</td><td class="r">-${m2(t.due_paymen
 ${Number(t.expense) ? `<tr><td>Expense</td><td class="r">-${m2(t.expense)}</td></tr>` : ""}
 ${Number(t.refund) ? `<tr><td>Refund</td><td class="r">-${m2(t.refund)}</td></tr>` : ""}
 <tr class="big"><td>Closing balance</td><td class="r">${cur} ${m2(t.closing)}</td></tr>
+${Number(t.credit_sales) ? `<tr><td>Credit sales (customer due) — not received, not in closing</td><td class="r">${m2(t.credit_sales)}</td></tr>` : ""}
 </tbody></table>
 ${sales("Item wise sales", "Food menu", s.item_sales)}
 ${sales("Modifier wise sales", "Modifier", s.modifier_sales)}
@@ -3947,6 +3949,7 @@ function RegisterModal({ onClose, onClosed, onError, printJob, onPrint, onPdf })
           {Number(t.expense) > 0 && <div className="sum-row"><span>{tr("Expense")}</span><span className="num">-{money(t.expense)}</span></div>}
           {Number(t.refund) > 0 && <div className="sum-row"><span>{tr("Refund (not deducted)")}</span><span className="num">{money(t.refund)}</span></div>}
           <div className="sum-row total"><span>{tr("Closing balance")}</span><span className="num">{cur(t.closing)}</span></div>
+          {Number(t.credit_sales) > 0 && <div className="sum-row" style={{ color: "var(--danger)" }} title={tr("Sales left on the customer's account. Not received, so not in the closing balance.")}><span>{tr("Credit sales (customer due)")}</span><span className="num">{money(t.credit_sales)}</span></div>}
         </div>
         <SalesTable title={tr("Item Wise Sales")} first={tr("Food Menus")} rows={s.item_sales} />
         <SalesTable title={tr("Modifier Wise Sales")} first={tr("Modifiers")} rows={s.modifier_sales} hideEmpty />
