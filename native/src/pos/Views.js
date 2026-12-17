@@ -277,6 +277,7 @@ export function RegisterSheet({ pos, onClose, onClosed }) {
                         {Number(t.pre_order) > 0 ? <Row label={tr("Pre-order payment")} value={<Money value={t.pre_order} className="font-bold text-ink" />} /> : null}
                         {Number(t.expense) > 0 ? <Row label={tr("Expense")} value={<Money sign="−" value={t.expense} className="font-bold text-ink" />} /> : null}
                         <Row strong label={tr("Closing balance")} value={<Money value={t.closing} bold className="text-[20px] font-extrabold text-ink" />} />
+                        {Number(t.credit_sales) > 0 ? <Row label={tr("Credit sales (customer due)")} value={<Money value={t.credit_sales} className="font-bold text-ink" />} /> : null}
                     </View>
                 </View>
             )}

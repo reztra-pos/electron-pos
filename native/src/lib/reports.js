@@ -76,6 +76,7 @@ ${Number(t.due_payment) ? `<tr><td>Due paid</td><td class="r">-${m2(t.due_paymen
 ${Number(t.expense) ? `<tr><td>Expense</td><td class="r">-${m2(t.expense)}</td></tr>` : ""}
 ${Number(t.refund) ? `<tr><td>Refund</td><td class="r">-${m2(t.refund)}</td></tr>` : ""}
 <tr class="big"><td>Closing balance</td><td class="r">${cur} ${m2(t.closing)}</td></tr>
+${Number(t.credit_sales) ? `<tr><td>Credit sales (customer due) — not received, not in closing</td><td class="r">${m2(t.credit_sales)}</td></tr>` : ""}
 </tbody></table>
 ${sales("Item wise sales", "Food menu", s.item_sales)}
 ${sales("Modifier wise sales", "Modifier", s.modifier_sales)}
