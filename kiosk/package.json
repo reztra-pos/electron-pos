@@ -1,0 +1,37 @@
+{
+  "name": "reztra-kiosk",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "android": "react-native run-android",
+    "start": "react-native start",
+    "build:apk": "cd android && ./gradlew assembleRelease",
+    "build:aab": "cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@noble/ciphers": "2.4.0",
+    "@noble/hashes": "2.4.0",
+    "@react-native-async-storage/async-storage": "3.1.1",
+    "@react-native-clipboard/clipboard": "^1.16.3",
+    "lucide-react-native": "1.70.0",
+    "nativewind": "4.2.7",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-reanimated": "4.7.1",
+    "react-native-safe-area-context": "^5.5.2",
+    "react-native-svg": "15.16.1",
+    "react-native-worklets": "0.13.1"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@babel/preset-env": "^7.25.3",
+    "@babel/runtime": "^7.25.0",
+    "@react-native-community/cli": "20.2.0",
+    "@react-native-community/cli-platform-android": "20.2.0",
+    "@react-native/babel-preset": "0.88.1",
+    "@react-native/metro-config": "0.88.1",
+    "nativewind": "4.2.7",
+    "tailwindcss": "3.4.19"
+  },
+  "engines": { "node": ">= 22.11.0" }
+}
