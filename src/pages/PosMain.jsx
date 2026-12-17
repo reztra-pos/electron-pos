@@ -1340,7 +1340,7 @@ export default function PosMainScreen({ user, onLogout = () => {}, trial = null 
   const canSelf = !isWaiter && (user?.role === "Admin" || !!user?.permissions?.pos?.pos_17);
   const refreshSelf = useCallback(async () => {
     if (!canSelf) return;
-    try { const r = await get("/v1/orders/self"); setSelfCount((r.self_orders?.length || 0) + (r.online_orders?.length || 0)); } catch { /* next time */ }
+    try { const r = await get("/v1/orders/self"); setSelfCount((r.self_orders?.length || 0) + (r.online_orders?.length || 0) + (r.kiosk_orders?.length || 0)); } catch { /* next time */ }
   }, [canSelf]);
   useEffect(() => { refreshSelf(); const t = setInterval(refreshSelf, SELF_POLL_MS); return () => clearInterval(t); }, [refreshSelf]);
   const acceptSelf = async (o) => {
@@ -2829,18 +2829,18 @@ function SelfOrdersModal({ onClose, onError, onAccept, onDecline, onModify }) {
   const [selId, setSelId] = useState(null);
   const [o, setO] = useState(null);
   const [busy, setBusy] = useState(null);
-  const load = useCallback(async () => { try { setData(await get("/v1/orders/self")); } catch (e) { onError(e); setData({ self_orders: [], online_orders: [] }); } }, []); // eslint-disable-line
+  const load = useCallback(async () => { try { setData(await get("/v1/orders/self")); } catch (e) { onError(e); setData({ self_orders: [], online_orders: [], kiosk_orders: [] }); } }, []); // eslint-disable-line
   useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]);
   useEffect(() => {
     setO(null);
     if (!selId) return;
     get(`/v1/orders/${selId}`).then(setO).catch((e) => { onError(e); setSelId(null); });
   }, [selId]); // eslint-disable-line
-  const list = (data?.[tab === "self" ? "self_orders" : "online_orders"] || []).filter((r) => {
+  const list = (data?.[tab === "self" ? "self_orders" : tab === "online" ? "online_orders" : "kiosk_orders"] || []).filter((r) => {
     const t = q.trim().toLowerCase();
     return !t || [r.sale_no, r.order_number, r.token_number, r.customer?.name, r.customer?.phone, r.tables_text].some((v) => String(v || "").toLowerCase().includes(t));
   });
-  const sel = list.find((r) => r.id === selId) || (data ? [...data.self_orders, ...data.online_orders].find((r) => r.id === selId) : null);
+  const sel = list.find((r) => r.id === selId) || (data ? [...data.self_orders, ...data.online_orders, ...(data.kiosk_orders || [])].find((r) => r.id === selId) : null);
   const act = async (kind) => {
     if (!sel) return;
     if (kind === "decline" && !(await ask(tr("Decline order {n}? The customer's order will not be made.", { n: sel.order_number || sel.sale_no }), { title: tr("Decline"), confirmLabel: tr("Decline"), danger: true }))) return;
@@ -2867,6 +2867,7 @@ function SelfOrdersModal({ onClose, onError, onAccept, onDecline, onModify }) {
           <div className="seg" role="tablist" style={{ marginBottom: 8 }}>
             <button aria-pressed={tab === "self"} onClick={() => { setTab("self"); setSelId(null); }}>{tr("Self Orders")} ({count("self_orders")})</button>
             <button aria-pressed={tab === "online"} onClick={() => { setTab("online"); setSelId(null); }}>{tr("Online Orders")} ({count("online_orders")})</button>
+            <button aria-pressed={tab === "kiosk"} onClick={() => { setTab("kiosk"); setSelId(null); }}>{tr("Kiosk")} ({count("kiosk_orders")})</button>
           </div>
           <input className="input" placeholder={tr("Search customer, mobile number or token")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Search")} style={{ marginBottom: 8 }} />
           {data === null ? <p className="muted" style={{ display: "flex", gap: 8, alignItems: "center" }}><Loader2 size={16} className="spin" />{tr("Loading…")}</p>

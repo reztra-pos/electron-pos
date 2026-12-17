@@ -1,21 +1,21 @@
-// Device registration (server address + device token) is kept in the Android Keystore (react-native-keychain).
-// Screen preferences and printer choices are in AsyncStorage.
-import * as Keychain from 'react-native-keychain';
+// Kiosk device registration (server address + device token) and screen preferences, in AsyncStorage.
+// (The POS app keeps the token in the Android Keystore; a fixed, physically-controlled kiosk doesn't
+//  need that extra native module, so everything is in AsyncStorage here.)
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const SERVICE = 'com.reztra.self.device';
+const DEVICE_KEY = 'reztra.kiosk.device';
 
 export async function loadDevice() {
   try {
-    const c = await Keychain.getGenericPassword({ service: SERVICE });
-    return c ? JSON.parse(c.password) : null;
+    const v = await AsyncStorage.getItem(DEVICE_KEY);
+    return v ? JSON.parse(v) : null;
   } catch { return null; }
 }
 export async function saveDevice(data) {
-  await Keychain.setGenericPassword('device', JSON.stringify(data), { service: SERVICE });
+  try { await AsyncStorage.setItem(DEVICE_KEY, JSON.stringify(data)); } catch { /* ignore */ }
 }
 export async function clearDevice() {
-  try { await Keychain.resetGenericPassword({ service: SERVICE }); } catch { /* nothing saved */ }
+  try { await AsyncStorage.removeItem(DEVICE_KEY); } catch { /* nothing saved */ }
 }
 
 export async function getPref(key, fallback) {

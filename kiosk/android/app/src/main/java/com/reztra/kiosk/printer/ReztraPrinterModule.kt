@@ -1,4 +1,4 @@
-package com.reztra.self.printer
+package com.reztra.kiosk.printer
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
@@ -47,7 +47,7 @@ class ReztraPrinterModule(private val ctx: ReactApplicationContext) : ReactConte
 
   companion object {
     private val SPP: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
-    private const val ACTION_USB_PERMISSION = "com.reztra.self.USB_PERMISSION"
+    private const val ACTION_USB_PERMISSION = "com.reztra.kiosk.USB_PERMISSION"
     private const val CHUNK_BT = 1024
     private const val CHUNK_USB = 16 * 1024
   }

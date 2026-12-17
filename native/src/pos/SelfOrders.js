@@ -24,7 +24,7 @@ export function SelfOrdersView({ pos, onModify }) {
     const [busy, setBusy] = useState(null);
 
     const load = useCallback(async () => {
-        try { setData(await get('/v1/orders/self')); } catch (e) { pos.onError(e); setData({ self_orders: [], online_orders: [] }); }
+        try { setData(await get('/v1/orders/self')); } catch (e) { pos.onError(e); setData({ self_orders: [], online_orders: [], kiosk_orders: [] }); }
     }, []); // eslint-disable-line
     useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]);
     useEffect(() => {
@@ -34,11 +34,12 @@ export function SelfOrdersView({ pos, onModify }) {
     }, [selId]); // eslint-disable-line
 
     const count = (k) => data?.[k]?.length || 0;
-    const list = (data?.[tab === 'self' ? 'self_orders' : 'online_orders'] || []).filter((r) => {
+    const tabKey = tab === 'self' ? 'self_orders' : tab === 'online' ? 'online_orders' : 'kiosk_orders';
+    const list = (data?.[tabKey] || []).filter((r) => {
         const t = q.trim().toLowerCase();
         return !t || [r.sale_no, r.order_number, r.token_number, r.customer?.name, r.customer?.phone, r.tables_text].some((v) => String(v || '').toLowerCase().includes(t));
     });
-    const sel = data ? [...(data.self_orders || []), ...(data.online_orders || [])].find((r) => r.id === selId) : null;
+    const sel = data ? [...(data.self_orders || []), ...(data.online_orders || []), ...(data.kiosk_orders || [])].find((r) => r.id === selId) : null;
 
     const act = async (kind) => {
         if (!sel) return;
@@ -56,7 +57,7 @@ export function SelfOrdersView({ pos, onModify }) {
     const t = o?.totals || {};
     const listView = (
         <View className="flex-1">
-            <Segment options={[{ value: 'self', label: tr("Self orders ({v1})", { v1: count('self_orders') }) }, { value: 'online', label: tr("Online orders ({v1})", { v1: count('online_orders') }) }]}
+            <Segment options={[{ value: 'self', label: tr("Self orders ({v1})", { v1: count('self_orders') }) }, { value: 'online', label: tr("Online orders ({v1})", { v1: count('online_orders') }) }, { value: 'kiosk', label: tr("Kiosk ({v1})", { v1: count('kiosk_orders') }) }]}
                 value={tab} onChange={(v) => { setTab(v); setSelId(null); }} />
             <View className="h-11 bg-card rounded-xl border border-line flex-row items-center px-3 mt-2.5 mb-2">
                 <Search size={17} color={COLORS.ink3} />

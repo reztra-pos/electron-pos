@@ -1,4 +1,4 @@
-package com.reztra.self
+package com.reztra.kiosk
 
 import android.content.pm.ActivityInfo
 import android.os.Bundle
@@ -11,7 +11,7 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
 class MainActivity : ReactActivity() {
 
   /** Name of the main component registered from JavaScript (index.js). */
-  override fun getMainComponentName(): String = "ReztraPOS"
+  override fun getMainComponentName(): String = "ReztraKiosk"
 
   /**
    * Tablet (shortest side >= 600dp, 9" and up): landscape only. Phone: portrait only.

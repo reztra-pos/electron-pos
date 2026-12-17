@@ -1,4 +1,4 @@
-package com.reztra.self.printer
+package com.reztra.kiosk.printer
 
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.NativeModule

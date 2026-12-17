@@ -1,26 +1,26 @@
 {
-  "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native",
-  "reactNativePath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native",
+  "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk",
+  "reactNativePath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native",
   "reactNativeVersion": "0.88",
   "dependencies": {
     "@react-native-async-storage/async-storage": {
-      "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/@react-native-async-storage/async-storage",
+      "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/@react-native-async-storage/async-storage",
       "name": "@react-native-async-storage/async-storage",
       "platforms": {
         "ios": {
-          "podspecPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/@react-native-async-storage/async-storage/AsyncStorage.podspec",
+          "podspecPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/@react-native-async-storage/async-storage/AsyncStorage.podspec",
           "version": "3.1.1",
           "configurations": [],
           "scriptPhases": []
         },
         "android": {
-          "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/@react-native-async-storage/async-storage/android",
+          "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/@react-native-async-storage/async-storage/android",
           "packageImportPath": "import org.asyncstorage.AsyncStoragePackage;",
           "packageInstance": "new AsyncStoragePackage()",
           "buildTypes": [],
           "libraryName": "AsyncStorageSpec",
           "componentDescriptors": [],
-          "cmakeListsPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/@react-native-async-storage/async-storage/android/build/generated/source/codegen/jni/CMakeLists.txt",
+          "cmakeListsPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/@react-native-async-storage/async-storage/android/build/generated/source/codegen/jni/CMakeLists.txt",
           "cxxModuleCMakeListsModuleName": null,
           "cxxModuleCMakeListsPath": null,
           "cxxModuleHeaderName": null,
@@ -29,75 +29,23 @@
       }
     },
     "@react-native-clipboard/clipboard": {
-      "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/@react-native-clipboard/clipboard",
+      "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/@react-native-clipboard/clipboard",
       "name": "@react-native-clipboard/clipboard",
       "platforms": {
         "ios": {
-          "podspecPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/@react-native-clipboard/clipboard/RNCClipboard.podspec",
-          "version": "1.16.3",
+          "podspecPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/@react-native-clipboard/clipboard/RNCClipboard.podspec",
+          "version": "1.17.2",
           "configurations": [],
           "scriptPhases": []
         },
         "android": {
-          "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/@react-native-clipboard/clipboard/android",
+          "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/@react-native-clipboard/clipboard/android",
           "packageImportPath": "import com.reactnativecommunity.clipboard.ClipboardPackage;",
           "packageInstance": "new ClipboardPackage()",
           "buildTypes": [],
           "libraryName": "rnclipboard",
           "componentDescriptors": [],
-          "cmakeListsPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/@react-native-clipboard/clipboard/android/build/generated/source/codegen/jni/CMakeLists.txt",
-          "cxxModuleCMakeListsModuleName": null,
-          "cxxModuleCMakeListsPath": null,
-          "cxxModuleHeaderName": null,
-          "isPureCxxDependency": false
-        }
-      }
-    },
-    "react-native-camera-kit": {
-      "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-camera-kit",
-      "name": "react-native-camera-kit",
-      "platforms": {
-        "ios": {
-          "podspecPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-camera-kit/ReactNativeCameraKit.podspec",
-          "version": "18.0.1",
-          "configurations": [],
-          "scriptPhases": []
-        },
-        "android": {
-          "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-camera-kit/android",
-          "packageImportPath": "import com.rncamerakit.RNCameraKitPackage;",
-          "packageInstance": "new RNCameraKitPackage()",
-          "buildTypes": [],
-          "libraryName": "NativeCameraKitSpec",
-          "componentDescriptors": [
-            "CKCameraComponentDescriptor"
-          ],
-          "cmakeListsPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-camera-kit/android/build/generated/source/codegen/jni/CMakeLists.txt",
-          "cxxModuleCMakeListsModuleName": null,
-          "cxxModuleCMakeListsPath": null,
-          "cxxModuleHeaderName": null,
-          "isPureCxxDependency": false
-        }
-      }
-    },
-    "react-native-keychain": {
-      "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-keychain",
-      "name": "react-native-keychain",
-      "platforms": {
-        "ios": {
-          "podspecPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-keychain/RNKeychain.podspec",
-          "version": "11.0.0",
-          "configurations": [],
-          "scriptPhases": []
-        },
-        "android": {
-          "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-keychain/android",
-          "packageImportPath": "import com.oblador.keychain.KeychainPackage;",
-          "packageInstance": "new KeychainPackage()",
-          "buildTypes": [],
-          "libraryName": "RNKeychainSpec",
-          "componentDescriptors": [],
-          "cmakeListsPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-keychain/android/build/generated/source/codegen/jni/CMakeLists.txt",
+          "cmakeListsPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/@react-native-clipboard/clipboard/android/build/generated/source/codegen/jni/CMakeLists.txt",
           "cxxModuleCMakeListsModuleName": null,
           "cxxModuleCMakeListsPath": null,
           "cxxModuleHeaderName": null,
@@ -106,17 +54,17 @@
       }
     },
     "react-native-reanimated": {
-      "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-reanimated",
+      "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-reanimated",
       "name": "react-native-reanimated",
       "platforms": {
         "ios": {
-          "podspecPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-reanimated/RNReanimated.podspec",
+          "podspecPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-reanimated/RNReanimated.podspec",
           "version": "4.7.1",
           "configurations": [],
           "scriptPhases": []
         },
         "android": {
-          "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-reanimated/android",
+          "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-reanimated/android",
           "packageImportPath": "import com.swmansion.reanimated.ReanimatedPackage;",
           "packageInstance": "new ReanimatedPackage()",
           "buildTypes": [],
@@ -124,7 +72,7 @@
           "componentDescriptors": [
             "REASharedTransitionBoundaryComponentDescriptor"
           ],
-          "cmakeListsPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-reanimated/Common/NativeView/CMakeLists.txt",
+          "cmakeListsPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-reanimated/Common/NativeView/CMakeLists.txt",
           "cxxModuleCMakeListsModuleName": null,
           "cxxModuleCMakeListsPath": null,
           "cxxModuleHeaderName": null,
@@ -133,17 +81,17 @@
       }
     },
     "react-native-safe-area-context": {
-      "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-safe-area-context",
+      "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-safe-area-context",
       "name": "react-native-safe-area-context",
       "platforms": {
         "ios": {
-          "podspecPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-safe-area-context/react-native-safe-area-context.podspec",
+          "podspecPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-safe-area-context/react-native-safe-area-context.podspec",
           "version": "5.11.1",
           "configurations": [],
           "scriptPhases": []
         },
         "android": {
-          "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-safe-area-context/android",
+          "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-safe-area-context/android",
           "packageImportPath": "import com.th3rdwave.safeareacontext.SafeAreaContextPackage;",
           "packageInstance": "new SafeAreaContextPackage()",
           "buildTypes": [],
@@ -152,7 +100,7 @@
             "RNCSafeAreaProviderComponentDescriptor",
             "RNCSafeAreaViewComponentDescriptor"
           ],
-          "cmakeListsPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-safe-area-context/android/src/main/jni/CMakeLists.txt",
+          "cmakeListsPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-safe-area-context/android/src/main/jni/CMakeLists.txt",
           "cxxModuleCMakeListsModuleName": null,
           "cxxModuleCMakeListsPath": null,
           "cxxModuleHeaderName": null,
@@ -161,17 +109,17 @@
       }
     },
     "react-native-svg": {
-      "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-svg",
+      "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-svg",
       "name": "react-native-svg",
       "platforms": {
         "ios": {
-          "podspecPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-svg/RNSVG.podspec",
+          "podspecPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-svg/RNSVG.podspec",
           "version": "15.16.1",
           "configurations": [],
           "scriptPhases": []
         },
         "android": {
-          "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-svg/android",
+          "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-svg/android",
           "packageImportPath": "import com.horcrux.svg.SvgPackage;",
           "packageInstance": "new SvgPackage()",
           "buildTypes": [],
@@ -207,7 +155,7 @@
             "RNSVGTSpanComponentDescriptor",
             "RNSVGUseComponentDescriptor"
           ],
-          "cmakeListsPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-svg/android/src/main/jni/CMakeLists.txt",
+          "cmakeListsPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-svg/android/src/main/jni/CMakeLists.txt",
           "cxxModuleCMakeListsModuleName": null,
           "cxxModuleCMakeListsPath": null,
           "cxxModuleHeaderName": null,
@@ -216,23 +164,23 @@
       }
     },
     "react-native-worklets": {
-      "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-worklets",
+      "root": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-worklets",
       "name": "react-native-worklets",
       "platforms": {
         "ios": {
-          "podspecPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-worklets/RNWorklets.podspec",
+          "podspecPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-worklets/RNWorklets.podspec",
           "version": "0.13.1",
           "configurations": [],
           "scriptPhases": []
         },
         "android": {
-          "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-worklets/android",
+          "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-worklets/android",
           "packageImportPath": "import com.swmansion.worklets.WorkletsPackage;",
           "packageInstance": "new WorkletsPackage()",
           "buildTypes": [],
           "libraryName": "rnworklets",
           "componentDescriptors": [],
-          "cmakeListsPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/node_modules/react-native-worklets/android/build/generated/source/codegen/jni/CMakeLists.txt",
+          "cmakeListsPath": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/node_modules/react-native-worklets/android/build/generated/source/codegen/jni/CMakeLists.txt",
           "cxxModuleCMakeListsModuleName": null,
           "cxxModuleCMakeListsPath": null,
           "cxxModuleHeaderName": null,
@@ -441,7 +389,7 @@
         {
           "name": "--path <path>",
           "description": "Path to the React Native project root.",
-          "default": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native"
+          "default": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk"
         },
         {
           "name": "--platform <string>",
@@ -742,10 +690,10 @@
   "project": {
     "ios": null,
     "android": {
-      "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/native/android",
+      "sourceDir": "/home/rahul-workspace/Projects/reztra-pos/reztra-pos/kiosk/android",
       "appName": "app",
-      "packageName": "com.reztra.self",
-      "applicationId": "com.reztra.self",
+      "packageName": "com.reztra.kiosk",
+      "applicationId": "com.reztra.kiosk",
       "mainActivity": ".MainActivity",
       "assets": []
     }
