@@ -49,14 +49,12 @@ export default function Menu({ cart, onItem, onViewCart }) {
         <View className="flex-1 bg-app">
             {/* header */}
             <View className="px-4 pt-4 pb-2 bg-card border-b border-line">
-                <View className="flex-row items-center">
-                    <Text className="text-[22px] font-extrabold text-ink flex-1">{C.outlet?.name || 'Reztra'}</Text>
-                    <View className="h-11 bg-app rounded-2xl border border-line flex-row items-center px-3" style={{ width: 280 }}>
-                        <Search size={18} color={COLORS.ink3} />
-                        <TextInput value={f.query} onChangeText={f.setQuery} placeholder={t('search')} placeholderTextColor={COLORS.ink3}
-                            className="flex-1 ml-2 text-[15px] text-ink" />
-                        {f.query ? <Pressable onPress={() => f.setQuery('')}><X size={18} color={COLORS.ink3} /></Pressable> : null}
-                    </View>
+                <Text numberOfLines={1} className="text-[22px] font-extrabold text-ink">{C.outlet?.name || 'Reztra'}</Text>
+                <View className="h-11 bg-app rounded-2xl border border-line flex-row items-center px-3 mt-2.5">
+                    <Search size={18} color={COLORS.ink3} />
+                    <TextInput value={f.query} onChangeText={f.setQuery} placeholder={t('search')} placeholderTextColor={COLORS.ink3}
+                        className="flex-1 ml-2 text-[15px] text-ink" />
+                    {f.query ? <Pressable onPress={() => f.setQuery('')}><X size={18} color={COLORS.ink3} /></Pressable> : null}
                 </View>
                 {/* flag filters */}
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-3" contentContainerStyle={{ gap: 8 }}>

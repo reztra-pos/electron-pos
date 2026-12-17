@@ -2,6 +2,7 @@
 // Totals here are indicative for the customer — the counter invoice (POS) is the authoritative one.
 import { useCallback, useMemo, useState } from 'react';
 import { C, priceFor, comboExtra, ORDER_TYPES } from './catalog';
+// C is used for free-item name lookup below
 
 const sig = (itemId, mods, combo) => `${itemId}|${[...(mods || [])].sort().join(',')}|${[...(combo || [])].sort().join(',')}`;
 
@@ -15,13 +16,28 @@ export function unitPrice(item, type, modifiers = [], comboSelections = []) {
     return p;
 }
 
-/** buy X get Y free -> number of free units for a line qty (promotion type 2) */
+/** buy X get Y free -> number of free units for a line qty (promotion type 2).
+ *  Same rule as the server (Pos_order_model): floor(qty / buy_qty) * free_qty. */
 export function freeQty(item, qty) {
     const pr = item?.promotion;
-    if (!pr || pr.type !== 2) return 0;
+    if (!pr || Number(pr.type) !== 2) return 0;
     const buy = Number(pr.buy_qty) || 0, get = Number(pr.free_qty) || 0;
     if (buy <= 0 || get <= 0) return 0;
-    return Math.floor(qty / (buy + get)) * get;
+    return Math.floor(qty / buy) * get;
+}
+
+/** The free item row to show under a promo line: { qty, name, name2, note } or null. */
+export function freeInfo(item, qty) {
+    const n = freeQty(item, qty);
+    if (!n) return null;
+    const pr = item.promotion;
+    const free = C.byId[pr.free_food_menu_id];
+    return {
+        qty: n,
+        name: free?.shortName || free?.name || pr.free_name || 'Free item',
+        name2: free?.name2 || '',
+        note: pr.text || '',
+    };
 }
 
 export function useCart() {

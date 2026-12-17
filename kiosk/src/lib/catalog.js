@@ -28,8 +28,13 @@ export function applyCatalog(boot, customers = []) {
     C.settings = S;
     // kitchens of the outlet (KOT printers): { id, name, printer: { id, title, type, ip_address, port } | null }
     C.kitchens = (boot.kitchens || []).map((k) => ({ id: k.id, name: k.name, printer: k.printer || null }));
+    const assetBase = (S.asset_base || '').replace(/\/$/, '');
+    const logoRel = S.outlet?.logo || '';
     C.outlet = {
-        name: S.outlet?.name || '', precision: Number(S.precision ?? 2),
+        name: S.outlet?.name || '', firm: S.outlet?.firm_name_1 || S.outlet?.name || '',
+        email: S.outlet?.email || '', phone: S.outlet?.phone || '', address: S.outlet?.address || '',
+        logo: logoRel ? (assetBase ? `${assetBase}/${logoRel}` : logoRel) : '',
+        precision: Number(S.precision ?? 2),
         currency: S.currency_symbol || S.currency || '', curAfter: S.currency_position === 'After Amount',
         btnPlace: S.outlet?.place_order !== false, btnQuick: S.outlet?.quick_invoice !== false, btnDraft: S.outlet?.draft !== false,
         printPopup: !!S.outlet?.printing_popup, noTableAsk: !!S.outlet?.dine_in_without_table,

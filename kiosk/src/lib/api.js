@@ -112,7 +112,11 @@ export async function checkDevice() {
 
 /** outlet menu for the kiosk (device-authed, no cashier). Same shape as POS bootstrap. */
 export async function loadMenu() {
-    return request('GET', '/v1/kiosk/menu', null, { timeout: 25000 });
+    const d = await getDevice();
+    const boot = await request('GET', '/v1/kiosk/menu', null, { timeout: 25000 });
+    // images are served from <host>/images/... — strip the trailing /api off the device url
+    if (boot && boot.settings) boot.settings.asset_base = (d?.url || '').replace(/\/api\/?$/, '');
+    return boot;
 }
 
 /** submit a kiosk order. Returns { code, order_id }. No payment — the counter invoices it later. */
