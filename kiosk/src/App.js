@@ -1,6 +1,7 @@
 // Reztra Kiosk — self-service ordering. No payment: the order gets a code, the counter invoices it.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StatusBar, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, UiProvider, Splash } from './ui';
 import { getDevice, loadMenu, submitOrder, resetDevice, setHandlers, newKey } from './lib/api';
 import { applyCatalog, C } from './lib/catalog';
@@ -18,9 +19,11 @@ import OrderCode from './screens/OrderCode';
 
 export default function App() {
     return (
-        <ThemeProvider initialMode="light">
-            <UiProvider><Root /></UiProvider>
-        </ThemeProvider>
+        <SafeAreaProvider>
+            <ThemeProvider initialMode="light">
+                <UiProvider><Root /></UiProvider>
+            </ThemeProvider>
+        </SafeAreaProvider>
     );
 }
 
@@ -31,7 +34,9 @@ function Root() {
     const [sheetItem, setSheetItem] = useState(null);
     const [busy, setBusy] = useState(false);
     const [code, setCode] = useState('');
+    const [codeMeta, setCodeMeta] = useState({});
     const cart = useCart();
+    const cartRef = useRef(cart); cartRef.current = cart;
     const idle = useRef(null);
 
     // device revoked by the web app -> back to activation
@@ -66,11 +71,12 @@ function Root() {
 
     const onPickLang = (lang) => { setLang(lang); applyRTL(); if (!C.items.length) openMenu(); setScreen('menu'); };
 
-    const onItem = (item) => {
+    // stable handler (uses a ref) so memoized menu cards don't re-render on every cart change
+    const onItem = useCallback((item) => {
         // customize if it has variations / combo / add-ons / open price, else add 1
         if (item.variations.length || item.comboGroups || item.modifiers?.length || item.openPrice) setSheetItem(item);
-        else cart.addItem(item, { qty: 1 });
-    };
+        else cartRef.current.addItem(item, { qty: 1 });
+    }, []);
     const addFromSheet = (sel, opts) => { cart.addItem(sel, opts); setSheetItem(null); };
 
     const placeOrder = async () => {
@@ -78,6 +84,8 @@ function Root() {
         try {
             const res = await submitOrder(cart.buildPayload(), newKey());
             setCode(res.code || res.order_code || String(res.order_id || ''));
+            const typeLabel = cart.orderType === 'take' ? 'Take Away' : cart.orderType === 'delivery' ? 'Delivery' : 'Dine In';
+            setCodeMeta({ type: typeLabel, items: `${cart.count} ${cart.count === 1 ? 'item' : 'items'}`, total: `${(C.outlet?.currency || 'SAR')} ${cart.subtotal.toFixed(2)}` });
             cart.clear();
             setScreen('code');
         } catch (e) { setNotice(e.message); } finally { setBusy(false); }
@@ -91,7 +99,7 @@ function Root() {
             case 'menu': return <Menu cart={cart} onItem={onItem} onViewCart={() => setScreen('cart')} />;
             case 'cart': return <Cart cart={cart} onBack={() => setScreen('menu')} onProceed={() => setScreen('checkout')} />;
             case 'checkout': return <Checkout cart={cart} busy={busy} onBack={() => setScreen('cart')} onPlace={placeOrder} />;
-            case 'code': return <OrderCode code={code} onDone={() => { cart.clear(); setScreen('welcome'); }} />;
+            case 'code': return <OrderCode code={code} meta={codeMeta} onDone={() => { cart.clear(); setScreen('welcome'); }} />;
             default: return null;
         }
     };

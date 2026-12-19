@@ -1,28 +1,39 @@
-package com.reztra.kiosk
+// ───────────────────────────────────────────────────────────────────────────
+// Add these to android/app/src/main/java/com/reztra/kiosk/MainActivity.kt
+// so TABLETS (shortest side >= 600dp, i.e. ~9"+) open and stay LANDSCAPE,
+// and PHONES stay PORTRAIT. setRequestedOrientation at runtime overrides the manifest.
+// ───────────────────────────────────────────────────────────────────────────
 
-import android.app.Application
-import com.facebook.react.PackageList
-import com.facebook.react.ReactApplication
-import com.facebook.react.ReactHost
-import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
-import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
-import com.reztra.kiosk.printer.ReztraPrinterPackage
+// 1) add these imports at the top (below `package com.reztra.kiosk`):
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.os.Bundle
 
-class MainApplication : Application(), ReactApplication {
+// 2) inside `class MainActivity : ReactActivity() { ... }`, add this method:
+    override fun onCreate(savedInstanceState: Bundle?) {
+        applyOrientation()
+        super.onCreate(null)   // RN convention: pass null here
+    }
 
-  override val reactHost: ReactHost by lazy {
-    getDefaultReactHost(
-      context = applicationContext,
-      packageList =
-        PackageList(this).packages.apply {
-          // raw ESC/POS printing: network, Bluetooth, USB and built-in printers
-          add(ReztraPrinterPackage())
-        },
-    )
-  }
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyOrientation()
+    }
 
-  override fun onCreate() {
-    super.onCreate()
-    loadReactNative(this)
-  }
-}
+    private fun applyOrientation() {
+        val sw = resources.configuration.smallestScreenWidthDp   // dp of the shortest side
+        requestedOrientation = if (sw >= 600)
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE      // tablet -> landscape (both ways)
+        else
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT             // phone -> portrait
+    }
+
+// ───────────────────────────────────────────────────────────────────────────
+// 3) In android/app/src/main/AndroidManifest.xml, on the MainActivity <activity ...>:
+//    - make sure it does NOT hard-set a fixed orientation. If you see
+//        android:screenOrientation="portrait"
+//      change it to:
+//        android:screenOrientation="unspecified"
+//    - keep (or add) configChanges so rotation doesn't restart the app:
+//        android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+// ───────────────────────────────────────────────────────────────────────────

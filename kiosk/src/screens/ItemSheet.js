@@ -32,7 +32,7 @@ export default function ItemSheet({ item, type, onAdd, onClose }) {
     return (
         <Sheet title={ar && item.name2 ? item.name2 : item.name} subtitle={t('customize')} onClose={onClose} size="lg"
             footer={
-                <View className="flex-row items-center px-4 py-3" style={{ gap: 12 }}>
+                <View className="flex-1 flex-row items-center" style={{ gap: 12 }}>
                     <Stepper value={qty} onChange={setQty} min={1} big />
                     <Pressable onPress={() => onAdd(sel, { qty, modifiers: mods, comboSelections: combo })}
                         className="flex-1 h-14 rounded-2xl bg-brand items-center justify-center flex-row active:opacity-90">
