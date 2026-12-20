@@ -1349,6 +1349,13 @@ export default function PosMainScreen({ user, onLogout = () => {}, trial = null 
     notify(tr("Order {n} accepted — sent to the kitchen", { n: r.order.order_number || r.order.sale_no }));
     refreshSelf(); await refreshRunning(); setSelectedRunning(r.order.id);
   };
+  // Kiosk "Accept & Invoice": accept the order, then open its payment screen so the cashier collects & closes it.
+  const acceptInvoiceSelf = async (o) => {
+    const r = await post(`/v1/orders/${o.id}/accept`);
+    if (prefs.printKot && r.kot?.prints?.length) printKot(r.kot);
+    refreshSelf(); await refreshRunning();
+    await openOrderPayment(r.order.id);   // replaces the self-orders modal with the payment modal
+  };
   const declineSelf = async (o) => {
     await post(`/v1/orders/${o.id}/decline`);
     notify(tr("Order {n} declined", { n: o.order_number || o.sale_no }));
@@ -2086,7 +2093,7 @@ export default function PosMainScreen({ user, onLogout = () => {}, trial = null 
       )}
 
       {modal?.name === "selfOrders" && (
-        <SelfOrdersModal onClose={() => setModal(null)} onError={onError} onAccept={acceptSelf} onDecline={declineSelf} onModify={modifySelf} />
+        <SelfOrdersModal onClose={() => setModal(null)} onError={onError} canPay={canPay} onAccept={acceptSelf} onAcceptInvoice={acceptInvoiceSelf} onDecline={declineSelf} onModify={modifySelf} />
       )}
 
       {submitting && (
@@ -2822,7 +2829,7 @@ function CancelOrderModal({ order, onClose, onConfirm }) {
 // Self / Online orders (web POS "Self/Online Orders"): orders customers placed themselves (QR self order, online shop).
 // Accept -> a normal running order + KOT. Modify -> accepted and opened in the cart; KOT when Update Order is pressed.
 // Decline -> removed from the list (web: set_as_running_order_decline).
-function SelfOrdersModal({ onClose, onError, onAccept, onDecline, onModify }) {
+function SelfOrdersModal({ onClose, onError, canPay, onAccept, onAcceptInvoice, onDecline, onModify }) {
   const [tab, setTab] = useState("self");
   const [data, setData] = useState(null);
   const [q, setQ] = useState("");
@@ -2847,6 +2854,7 @@ function SelfOrdersModal({ onClose, onError, onAccept, onDecline, onModify }) {
     setBusy(kind);
     try {
       if (kind === "accept") await onAccept(sel);
+      else if (kind === "acceptInvoice") { await onAcceptInvoice(sel); return; }  // payment modal takes over
       else if (kind === "decline") await onDecline(sel);
       else { if (await onModify(sel)) return; }
       setSelId(null); await load();
@@ -2860,7 +2868,12 @@ function SelfOrdersModal({ onClose, onError, onAccept, onDecline, onModify }) {
       footer={<>
         <button className="btn" disabled={!o || !!busy} onClick={() => act("modify")}>{busy === "modify" ? <Loader2 size={16} className="spin" /> : <Edit3 size={16} />}{tr("Modify Order")}</button>
         <button className="btn" disabled={!o || !!busy} onClick={() => act("decline")} style={{ color: "var(--danger)" }}>{busy === "decline" ? <Loader2 size={16} className="spin" /> : <Ban size={16} />}{tr("Decline")}</button>
-        <button className="btn ok" disabled={!o || !!busy} onClick={() => act("accept")}>{busy === "accept" ? <Loader2 size={16} className="spin" /> : <Check size={16} />}{tr("Accept")}</button>
+        {tab === "kiosk" ? (<>
+          <button className="btn" disabled={!o || !!busy} onClick={() => act("accept")}>{busy === "accept" ? <Loader2 size={16} className="spin" /> : <Check size={16} />}{tr("Accept & Running")}</button>
+          {canPay && <button className="btn ok" disabled={!o || !!busy} onClick={() => act("acceptInvoice")}>{busy === "acceptInvoice" ? <Loader2 size={16} className="spin" /> : <Receipt size={16} />}{tr("Accept & Invoice")}</button>}
+        </>) : (
+          <button className="btn ok" disabled={!o || !!busy} onClick={() => act("accept")}>{busy === "accept" ? <Loader2 size={16} className="spin" /> : <Check size={16} />}{tr("Accept")}</button>
+        )}
       </>}>
       <div className="so-grid">
         <div className="so-list">

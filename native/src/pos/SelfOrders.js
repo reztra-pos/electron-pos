@@ -3,7 +3,7 @@
 // A screen like Running orders. Tablet: list and details side by side. Phone: list, then the details of the chosen order.
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
-import { Ban, Check, ChevronLeft, Pencil, Search, X } from 'lucide-react-native';
+import { Ban, Check, ChevronLeft, Pencil, Receipt, Search, X } from 'lucide-react-native';
 import { get } from '../lib/api';
 import { C } from '../lib/catalog';
 import { money } from '../lib/format';
@@ -47,6 +47,7 @@ export function SelfOrdersView({ pos, onModify }) {
         setBusy(kind);
         try {
             if (kind === 'accept') await pos.acceptSelf(sel);
+            else if (kind === 'acceptInvoice') { await pos.acceptInvoiceSelf(sel); onModify?.(); return; }  // -> payment screen
             else if (kind === 'decline') await pos.declineSelf(sel);
             else if (await pos.modifySelf(sel)) { onModify?.(); return; }   // the order is now in the cart
             setSelId(null); await load();
@@ -120,10 +121,15 @@ export function SelfOrdersView({ pos, onModify }) {
     );
 
     const actions = (
-        <View className="flex-row pt-3" style={{ gap: 8 }}>
+        <View className="flex-row flex-wrap pt-3" style={{ gap: 8 }}>
             <Btn icon={Pencil} label={tr("Modify")} busy={busy === 'modify'} disabled={!o || !!busy} onPress={() => act('modify')} className="flex-1" />
             <Btn icon={Ban} label={tr("Decline")} variant="danger" busy={busy === 'decline'} disabled={!o || !!busy} onPress={() => act('decline')} className="flex-1" />
-            <Btn icon={Check} label={tr("Accept")} variant="ok" busy={busy === 'accept'} disabled={!o || !!busy} onPress={() => act('accept')} className="flex-1" />
+            {tab === 'kiosk' ? (<>
+                <Btn icon={Check} label={tr("Accept & Running")} variant="ok" busy={busy === 'accept'} disabled={!o || !!busy} onPress={() => act('accept')} className="flex-1" />
+                {pos.canPay ? <Btn icon={Receipt} label={tr("Accept & Invoice")} variant="primary" busy={busy === 'acceptInvoice'} disabled={!o || !!busy} onPress={() => act('acceptInvoice')} className="flex-1" /> : null}
+            </>) : (
+                <Btn icon={Check} label={tr("Accept")} variant="ok" busy={busy === 'accept'} disabled={!o || !!busy} onPress={() => act('accept')} className="flex-1" />
+            )}
         </View>
     );
     return (
