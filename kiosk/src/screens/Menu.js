@@ -2,9 +2,9 @@
 // + 3-col grid + always-visible right cart panel. Category + Veg/Bev/Promo/Combo + search all filter live.
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { Search, X, Leaf, CupSoda, Tag as TagIcon, Boxes, LayoutGrid, Plus, ShoppingCart, UtensilsCrossed } from 'lucide-react-native';
+import { Search, X, Leaf, CupSoda, Tag as TagIcon, Boxes, LayoutGrid, Plus, ShoppingCart, UtensilsCrossed, Trash2 } from 'lucide-react-native';
 import { C, priceFor, comboExtra } from '../lib/catalog';
-import { COLORS, Money, tintFor, useLayout, useTheme } from '../ui';
+import { COLORS, Money, Stepper, tintFor, useLayout, useTheme } from '../ui';
 import { freeInfo } from '../lib/order';
 import { t, getLang } from '../lib/i18n';
 
@@ -142,10 +142,15 @@ export default function Menu({ cart, onItem, onViewCart }) {
                                     const free = freeInfo(l.item, l.qty);
                                     return (
                                         <View key={l.key}>
-                                            <View className="flex-row items-center py-3 border-b border-line">
-                                                <View className="w-8 h-8 rounded-lg bg-brand items-center justify-center"><Text className="text-white font-extrabold text-[13px]">{l.qty}</Text></View>
-                                                <Text className="flex-1 text-[14.5px] font-bold text-ink ml-2.5" numberOfLines={1}>{ar && l.item.name2 ? l.item.name2 : l.item.name}</Text>
-                                                <Money value={l.price * l.qty} bold className="text-ink font-extrabold" />
+                                            <View className="py-2.5 border-b border-line">
+                                                <View className="flex-row items-center">
+                                                    <Text className="flex-1 text-[14.5px] font-bold text-ink" numberOfLines={1}>{ar && l.item.name2 ? l.item.name2 : l.item.name}</Text>
+                                                    <Money value={l.price * l.qty} bold className="text-ink font-extrabold ml-2" />
+                                                </View>
+                                                <View className="flex-row items-center justify-between mt-2">
+                                                    <Stepper value={l.qty} onChange={(q) => cart.setQty(l.key, q)} min={0} />
+                                                    <Pressable onPress={() => cart.remove(l.key)} className="w-9 h-9 items-center justify-center active:opacity-60"><Trash2 size={17} color={COLORS.danger} /></Pressable>
+                                                </View>
                                             </View>
                                             {free ? (
                                                 <View className="flex-row items-center py-2 px-2 rounded-lg mt-1" style={{ backgroundColor: COLORS.okBg }}>

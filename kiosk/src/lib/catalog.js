@@ -39,6 +39,18 @@ export function applyCatalog(boot, customers = []) {
         btnPlace: S.outlet?.place_order !== false, btnQuick: S.outlet?.quick_invoice !== false, btnDraft: S.outlet?.draft !== false,
         printPopup: !!S.outlet?.printing_popup, noTableAsk: !!S.outlet?.dine_in_without_table,
     };
+    // kiosk order-type config: enabled types (dine/take only), default, and whether to ask for customer details
+    const kot = String(S.kot_options || '1').split(',').map((x) => Number(x.trim())).filter(Boolean);
+    const types = [];
+    if (kot.includes(1)) types.push('dine');
+    if (kot.includes(2)) types.push('take');
+    if (!types.length) types.push('dine');
+    C.orderTypes = types;
+    const DMAP = { DI: 'dine', TA: 'take', DL: 'delivery', '1': 'dine', '2': 'take', '3': 'delivery' };
+    let def = DMAP[String(S.default_order_type || '').toUpperCase()] || null;
+    if (!def || !types.includes(def)) def = types[0];
+    C.defaultType = def;
+    C.customerDetails = !!S.kiosk_customer_details;
     C.categories = (boot.categories || []).map((c, i) => ({ id: c.id, name: c.name, name2: c.secondary_name || '', tint: TINTS[i % TINTS.length], art: artFor(c.name) }));
     const catTint = Object.fromEntries(C.categories.map((c) => [c.id, c]));
     const mapItem = (it, parent = null) => ({

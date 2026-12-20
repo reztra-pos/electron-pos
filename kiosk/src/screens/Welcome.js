@@ -87,8 +87,8 @@ export default function Welcome({ outlet = {}, onPick }) {
                     <View className="absolute right-10 top-8"><ThemeToggle /></View>
                     <Text className="font-extrabold text-ink" style={{ fontSize: 30 }}>Welcome</Text>
                     <Text className="text-ink-2 text-[16px] mt-1.5 mb-8">Choose your language · <Text className="font-semibold">اختر لغتك</Text></Text>
-                    <Pressable onPress={() => choose('en')} className="h-[70px] rounded-2xl bg-brand items-center justify-center active:opacity-90"><Text className="text-white font-extrabold text-[22px]">Start · English</Text></Pressable>
-                    <Pressable onPress={() => choose('ar')} className="h-[70px] rounded-2xl border-2 border-brand items-center justify-center mt-4 active:opacity-80"><Text className="text-brand font-extrabold text-[22px]">ابدأ · العربية</Text></Pressable>
+                    <Pressable onPress={() => choose('ar')} className="h-[70px] rounded-2xl bg-brand items-center justify-center active:opacity-90"><Text className="text-white font-extrabold text-[22px]">ابدأ · العربية</Text></Pressable>
+                    <Pressable onPress={() => choose('en')} className="h-[70px] rounded-2xl border-2 border-brand items-center justify-center mt-4 active:opacity-80"><Text className="text-brand font-extrabold text-[22px]">Start · English</Text></Pressable>
                     <Text className="text-ink-3 text-[13px] text-center mt-9">Powered by Reztra · Kiosk v{APP_VERSION}</Text>
                 </View>
             </View>
@@ -114,8 +114,8 @@ export default function Welcome({ outlet = {}, onPick }) {
             <View className="flex-1 px-8 pt-6 pb-7">
                 <Contact o={o} color={COLORS.ink2} />
                 <View className="flex-1" />
-                <Pressable onPress={() => choose('en')} className="w-full h-16 rounded-2xl bg-brand items-center justify-center active:opacity-90"><Text className="text-white text-[20px] font-extrabold">Start · English</Text></Pressable>
-                <Pressable onPress={() => choose('ar')} className="w-full h-16 rounded-2xl border-2 border-brand items-center justify-center mt-3 active:opacity-80"><Text className="text-brand text-[20px] font-extrabold">ابدأ · العربية</Text></Pressable>
+                <Pressable onPress={() => choose('ar')} className="w-full h-16 rounded-2xl bg-brand items-center justify-center active:opacity-90"><Text className="text-white text-[20px] font-extrabold">ابدأ · العربية</Text></Pressable>
+                <Pressable onPress={() => choose('en')} className="w-full h-16 rounded-2xl border-2 border-brand items-center justify-center mt-3 active:opacity-80"><Text className="text-brand text-[20px] font-extrabold">Start · English</Text></Pressable>
                 <Text className="text-ink-3 text-[11.5px] text-center mt-4">Powered by Reztra · Kiosk v{APP_VERSION}</Text>
             </View>
         </View>

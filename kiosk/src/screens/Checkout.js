@@ -1,19 +1,35 @@
-// Proceed: 1) choose Dine In / Take Away  2) optional name + phone (or walk-in)  -> place order.
-import React, { useState } from 'react';
+// Proceed: 1) choose order type (only if >1 enabled)  2) name+phone (only if the outlet enables it) -> place.
+import React, { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { ChevronLeft, Utensils, ShoppingBag, User } from 'lucide-react-native';
 import { Money, COLORS } from '../ui';
+import { C } from '../lib/catalog';
 import { t } from '../lib/i18n';
 
-export default function Checkout({ cart, busy, onBack, onPlace }) {
-    const [step, setStep] = useState('type');     // 'type' | 'details'
+const TYPE_META = {
+    dine: { icon: Utensils, label: 'dine_in' },
+    take: { icon: ShoppingBag, label: 'take_away' },
+};
 
-    const pickType = (tk) => { cart.chooseType(tk); setStep('details'); };
+export default function Checkout({ cart, busy, onBack, onPlace }) {
+    const types = C.orderTypes && C.orderTypes.length ? C.orderTypes : ['dine'];
+    const askType = types.length > 1;
+    const askDetails = !!C.customerDetails;
+    const [step, setStep] = useState(askType ? 'type' : 'details');
+
+    // if only one type, make sure it's selected
+    useEffect(() => { if (!askType) cart.chooseType(types[0]); }, []);
+
+    const pickType = (tk) => {
+        cart.chooseType(tk);
+        if (askDetails) setStep('details');
+        else { cart.setCustomer({ name: '', phone: '' }); onPlace(); }
+    };
 
     return (
         <View className="flex-1 bg-app">
             <View className="flex-row items-center px-4 h-16 bg-card border-b border-line">
-                <Pressable onPress={step === 'details' ? () => setStep('type') : onBack}
+                <Pressable onPress={step === 'details' && askType ? () => setStep('type') : onBack}
                     className="w-11 h-11 rounded-xl bg-app items-center justify-center active:opacity-70">
                     <ChevronLeft size={24} color={COLORS.ink} />
                 </Pressable>
@@ -24,10 +40,12 @@ export default function Checkout({ cart, busy, onBack, onPlace }) {
             </View>
 
             {step === 'type' ? (
-                <View className="flex-1 items-center justify-center px-8" style={{ gap: 20 }}>
+                <View className="flex-1 items-center justify-center px-8">
                     <View className="flex-row" style={{ gap: 20 }}>
-                        <TypeBtn icon={Utensils} label={t('dine_in')} onPress={() => pickType('dine')} />
-                        <TypeBtn icon={ShoppingBag} label={t('take_away')} onPress={() => pickType('take')} />
+                        {types.map((tk) => {
+                            const m = TYPE_META[tk] || TYPE_META.dine;
+                            return <TypeBtn key={tk} icon={m.icon} label={t(m.label)} isDefault={tk === C.defaultType} onPress={() => pickType(tk)} />;
+                        })}
                     </View>
                 </View>
             ) : (
@@ -37,11 +55,12 @@ export default function Checkout({ cart, busy, onBack, onPlace }) {
     );
 }
 
-function TypeBtn({ icon: Icon, label, onPress }) {
+function TypeBtn({ icon: Icon, label, isDefault, onPress }) {
     return (
-        <Pressable onPress={onPress} className="bg-card rounded-3xl border-2 border-line items-center justify-center active:opacity-80"
-            style={{ width: 240, height: 240 }}>
-            <View className="w-24 h-24 rounded-full bg-brand/10 items-center justify-center mb-4" style={{ backgroundColor: '#EEF2FF' }}>
+        <Pressable onPress={onPress}
+            className="bg-card rounded-3xl items-center justify-center active:opacity-80"
+            style={{ width: 240, height: 240, borderWidth: 2, borderColor: isDefault ? COLORS.brand : COLORS.line }}>
+            <View className="w-24 h-24 rounded-full items-center justify-center mb-4" style={{ backgroundColor: '#EEF2FF' }}>
                 <Icon size={52} color={COLORS.brand} />
             </View>
             <Text className="text-[22px] font-extrabold text-ink">{label}</Text>
@@ -52,13 +71,10 @@ function TypeBtn({ icon: Icon, label, onPress }) {
 function Details({ cart, busy, onPlace }) {
     const [name, setName] = useState('');
     const [phone, setPhone] = useState('');
-
     const place = (withCustomer) => {
-        if (withCustomer) cart.setCustomer({ name, phone });
-        else cart.setCustomer({ name: '', phone: '' });
+        cart.setCustomer(withCustomer ? { name, phone } : { name: '', phone: '' });
         onPlace();
     };
-
     return (
         <View className="flex-1 px-8 pt-8 items-center">
             <View className="w-full" style={{ maxWidth: 480 }}>

@@ -69,7 +69,7 @@ function Root() {
 
     const onActivated = async () => { setNotice(''); await openMenu(); setScreen('welcome'); };
 
-    const onPickLang = (lang) => { setLang(lang); applyRTL(); if (!C.items.length) openMenu(); setScreen('menu'); };
+    const onPickLang = (lang) => { setLang(lang); applyRTL(); if (!C.items.length) openMenu(); if (C.defaultType) cart.chooseType(C.defaultType); setScreen('menu'); };
 
     // stable handler (uses a ref) so memoized menu cards don't re-render on every cart change
     const onItem = useCallback((item) => {
@@ -91,13 +91,23 @@ function Root() {
         } catch (e) { setNotice(e.message); } finally { setBusy(false); }
     };
 
+    // Cart "Proceed": auto-pick the type when only one is enabled; skip the details step when the outlet disables it.
+    const onProceed = () => {
+        const types = C.orderTypes && C.orderTypes.length ? C.orderTypes : ['dine'];
+        if (types.length === 1) {
+            cart.chooseType(types[0]);
+            if (!C.customerDetails) { placeOrder(); return; }  // one type + no details -> straight to order code
+        }
+        setScreen('checkout');
+    };
+
     const content = () => {
         switch (screen) {
             case 'loading': return <Splash text="Reztra Kiosk" />;
             case 'activate': return <Activate notice={notice} onActivated={onActivated} />;
             case 'welcome': return <Welcome outlet={C.outlet} onPick={onPickLang} />;
             case 'menu': return <Menu cart={cart} onItem={onItem} onViewCart={() => setScreen('cart')} />;
-            case 'cart': return <Cart cart={cart} onBack={() => setScreen('menu')} onProceed={() => setScreen('checkout')} />;
+            case 'cart': return <Cart cart={cart} onBack={() => setScreen('menu')} onProceed={onProceed} />;
             case 'checkout': return <Checkout cart={cart} busy={busy} onBack={() => setScreen('cart')} onPlace={placeOrder} />;
             case 'code': return <OrderCode code={code} meta={codeMeta} onDone={() => { cart.clear(); setScreen('welcome'); }} />;
             default: return null;
