@@ -830,6 +830,7 @@ export default function PosMainScreen({ user, onLogout = () => {}, trial = null 
   const [sheet, setSheet] = useState(false);
   const [datePop, setDatePop] = useState(false);
   const [prefs, setPrefs] = useState(() => lsGet("pos.prefs", { printKot: true, printInvoice: true }));
+  const pendingKot = useRef({});   // kiosk "Accept & Invoice": hold the KOT until the payment succeeds (orderId -> kot)
   const searchRef = useRef(null);
   const calcSeq = useRef(0);
 
@@ -1200,6 +1201,11 @@ export default function PosMainScreen({ user, onLogout = () => {}, trial = null 
       if (m.source !== "running") {
         if (prefs.printKot && r.kot?.prints?.length) printKot(r.kot);
         resetOrder();
+      } else {
+        // kiosk "Accept & Invoice": now that payment succeeded, print the KOT we held back at accept
+        const pk = pendingKot.current[m.orderId];
+        if (prefs.printKot && pk?.prints?.length) printKot(pk);
+        delete pendingKot.current[m.orderId];
       }
       ok();
       if (m.source === "running" && selectedRunning === m.orderId) setSelectedRunning(null);
@@ -1352,7 +1358,8 @@ export default function PosMainScreen({ user, onLogout = () => {}, trial = null 
   // Kiosk "Accept & Invoice": accept the order, then open its payment screen so the cashier collects & closes it.
   const acceptInvoiceSelf = async (o) => {
     const r = await post(`/v1/orders/${o.id}/accept`);
-    if (prefs.printKot && r.kot?.prints?.length) printKot(r.kot);
+    // hold the KOT; it is printed only once the payment succeeds (see the payment handler)
+    if (prefs.printKot && r.kot?.prints?.length) pendingKot.current[r.order.id] = r.kot;
     refreshSelf(); await refreshRunning();
     await openOrderPayment(r.order.id);   // replaces the self-orders modal with the payment modal
   };
@@ -2830,7 +2837,7 @@ function CancelOrderModal({ order, onClose, onConfirm }) {
 // Accept -> a normal running order + KOT. Modify -> accepted and opened in the cart; KOT when Update Order is pressed.
 // Decline -> removed from the list (web: set_as_running_order_decline).
 function SelfOrdersModal({ onClose, onError, canPay, onAccept, onAcceptInvoice, onDecline, onModify }) {
-  const [tab, setTab] = useState("self");
+  const [tab, setTab] = useState("kiosk");
   const [data, setData] = useState(null);
   const [q, setQ] = useState("");
   const [selId, setSelId] = useState(null);
@@ -2878,9 +2885,9 @@ function SelfOrdersModal({ onClose, onError, canPay, onAccept, onAcceptInvoice, 
       <div className="so-grid">
         <div className="so-list">
           <div className="seg" role="tablist" style={{ marginBottom: 8 }}>
+            <button aria-pressed={tab === "kiosk"} onClick={() => { setTab("kiosk"); setSelId(null); }}>{tr("Kiosk")} ({count("kiosk_orders")})</button>
             <button aria-pressed={tab === "self"} onClick={() => { setTab("self"); setSelId(null); }}>{tr("Self Orders")} ({count("self_orders")})</button>
             <button aria-pressed={tab === "online"} onClick={() => { setTab("online"); setSelId(null); }}>{tr("Online Orders")} ({count("online_orders")})</button>
-            <button aria-pressed={tab === "kiosk"} onClick={() => { setTab("kiosk"); setSelId(null); }}>{tr("Kiosk")} ({count("kiosk_orders")})</button>
           </div>
           <input className="input" placeholder={tr("Search customer, mobile number or token")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Search")} style={{ marginBottom: 8 }} />
           {data === null ? <p className="muted" style={{ display: "flex", gap: 8, alignItems: "center" }}><Loader2 size={16} className="spin" />{tr("Loading…")}</p>

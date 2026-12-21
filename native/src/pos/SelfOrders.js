@@ -16,7 +16,7 @@ const typeName = (o) => o.order_type_name || C.orderTypes?.find?.((t) => String(
 export function SelfOrdersView({ pos, onModify }) {
     const { isTablet } = useLayout();
     const { confirm } = useUi();
-    const [tab, setTab] = useState('self');
+    const [tab, setTab] = useState('kiosk');
     const [data, setData] = useState(null);
     const [q, setQ] = useState('');
     const [selId, setSelId] = useState(null);
@@ -58,7 +58,7 @@ export function SelfOrdersView({ pos, onModify }) {
     const t = o?.totals || {};
     const listView = (
         <View className="flex-1">
-            <Segment options={[{ value: 'self', label: tr("Self orders ({v1})", { v1: count('self_orders') }) }, { value: 'online', label: tr("Online orders ({v1})", { v1: count('online_orders') }) }, { value: 'kiosk', label: tr("Kiosk ({v1})", { v1: count('kiosk_orders') }) }]}
+            <Segment options={[{ value: 'kiosk', label: tr("Kiosk ({v1})", { v1: count('kiosk_orders') }) }, { value: 'self', label: tr("Self orders ({v1})", { v1: count('self_orders') }) }, { value: 'online', label: tr("Online orders ({v1})", { v1: count('online_orders') }) }]}
                 value={tab} onChange={(v) => { setTab(v); setSelId(null); }} />
             <View className="h-11 bg-card rounded-xl border border-line flex-row items-center px-3 mt-2.5 mb-2">
                 <Search size={17} color={COLORS.ink3} />

@@ -75,6 +75,7 @@ export function usePos(user) {
     const savePrefs = (p) => { setPrefsState(p); setPref('prefs', p); };
     const prefsRef = useRef(prefs);
     prefsRef.current = prefs;
+    const pendingKot = useRef({});   // kiosk "Accept & Invoice": hold the KOT until payment succeeds (orderId -> kot)
 
     const customer = customers.find((c) => c.id === Number(customerId)) || customers[0] || { id: C.defaultCustomerId, name: tr('Walk-in Customer') };
     // choosing a delivery partner also chooses the customer it is linked to (tbl_delivery_partners.customer_id)
@@ -291,6 +292,14 @@ export function usePos(user) {
         if (prefsRef.current.printKot && r.kot?.prints?.length) printKot(r.kot);
         notify(tr("Order {v1} accepted — sent to the kitchen", { v1: r.order.order_number || r.order.sale_no }));
         refreshSelf(); refreshRunning();
+    };
+    // kiosk "Accept & Invoice": accept, then take payment right away.
+    // The KOT is held here and prints only once the payment succeeds (see completePayment).
+    const acceptInvoiceSelf = async (o) => {
+        const r = await post(`/v1/orders/${o.id}/accept`);
+        if (prefsRef.current.printKot && r.kot?.prints?.length) pendingKot.current[r.order.id] = r.kot;
+        refreshSelf(); refreshRunning();
+        await openOrderPayment(r.order.id);
     };
     const declineSelf = async (o) => {
         await post(`/v1/orders/${o.id}/decline`);
@@ -513,6 +522,11 @@ export function usePos(user) {
             if (m.source !== 'running') {
                 if (prefsRef.current.printKot && r.kot?.prints?.length) printKot(r.kot);
                 resetOrder();
+            } else {
+                // kiosk "Accept & Invoice": payment succeeded — now print the KOT held back at accept
+                const pk = pendingKot.current[m.orderId];
+                if (prefsRef.current.printKot && pk?.prints?.length) printKot(pk);
+                delete pendingKot.current[m.orderId];
             }
             ok();
             refreshRunning();
@@ -558,6 +572,6 @@ export function usePos(user) {
         discount, charge, editingId, calc, calcErr, calcBusy, totals, srvFor, itemCount, running, sales, setSales, registerOpen, setRegisterOpen, online, busy, modal, setModal,
         prefs, savePrefs, zatcaQueue, preOrderTick, bumpPreOrders,
         onError, refreshRunning, searchCustomers, addCustomer, saveCustomer, addToCart, updateLine, setLineQty, removeLine, onItemPress, resetOrder, pickOrderType, pickTables, setOrderType, setTable,
-        printJob, printKot, reprintInvoice, reprintKot, printBill, proceed, saveDraft, openOrderPayment, adjustTotals, completePayment, showInvoice, paidTick, modifyOrder, cancelOrder, clearRunning, canSelf, selfCount, refreshSelf, drafts, refreshDrafts, restoreDraft, deleteDraft, acceptSelf, declineSelf, modifySelf,
+        printJob, printKot, reprintInvoice, reprintKot, printBill, proceed, saveDraft, openOrderPayment, adjustTotals, completePayment, showInvoice, paidTick, modifyOrder, cancelOrder, clearRunning, canSelf, selfCount, refreshSelf, drafts, refreshDrafts, restoreDraft, deleteDraft, acceptSelf, acceptInvoiceSelf, declineSelf, modifySelf,
     };
 }
