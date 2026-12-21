@@ -233,8 +233,10 @@ const Row = memo(function Row({ item, qty, type, scheme, ar, onPress }) {
     const press = () => onPress(item);
     return (
         <Pressable onPress={press} className={`flex-row items-center bg-card rounded-2xl p-2.5 mb-2.5 active:opacity-80 ${qty ? 'border-2 border-brand' : 'border border-line'}`}>
-            <View className="rounded-xl items-center justify-center" style={{ width: 58, height: 58, backgroundColor: bg }}>
-                {Art ? <Art size={30} color={fg} strokeWidth={1.6} /> : null}
+            <View className="rounded-xl items-center justify-center overflow-hidden" style={{ width: 58, height: 58, backgroundColor: item.image ? COLORS.card : bg }}>
+                {item.image
+                    ? <Image source={{ uri: item.image }} style={{ width: 58, height: 58 }} resizeMode="cover" />
+                    : (Art ? <Art size={30} color={fg} strokeWidth={1.6} /> : null)}
                 {qty ? <View className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-brand border-[3px] border-card items-center justify-center"><Text className="text-white text-[12px] font-extrabold">{qty}</Text></View> : null}
             </View>
             <View className="flex-1 ml-3 mr-2">
@@ -257,8 +259,10 @@ const GridCard = memo(function GridCard({ item, width, qty, type, scheme, ar, on
     const press = () => onPress(item);
     return (
         <Pressable onPress={press} style={{ width }} className={`bg-card rounded-2xl overflow-hidden ${qty ? 'border-2 border-brand' : 'border border-line'} active:opacity-80`}>
-            <View className="h-[104px] items-center justify-center" style={{ backgroundColor: bg }}>
-                {Art ? <Art size={48} color={fg} strokeWidth={1.5} /> : null}
+            <View className="h-[104px] items-center justify-center overflow-hidden" style={{ backgroundColor: item.image ? COLORS.card : bg }}>
+                {item.image
+                    ? <Image source={{ uri: item.image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                    : (Art ? <Art size={48} color={fg} strokeWidth={1.5} /> : null)}
                 {badge ? <View className="absolute top-2.5 left-2.5 rounded-md px-1.5 py-0.5" style={{ backgroundColor: badge.c }}><Text className="text-white text-[10px] font-extrabold">{badge.t}</Text></View> : null}
                 {qty ? <View className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-brand items-center justify-center"><Text className="text-white text-[12px] font-extrabold">{qty}</Text></View> : null}
             </View>

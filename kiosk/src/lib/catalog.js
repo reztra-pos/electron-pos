@@ -29,6 +29,8 @@ export function applyCatalog(boot, customers = []) {
     // kitchens of the outlet (KOT printers): { id, name, printer: { id, title, type, ip_address, port } | null }
     C.kitchens = (boot.kitchens || []).map((k) => ({ id: k.id, name: k.name, printer: k.printer || null }));
     const assetBase = (S.asset_base || '').replace(/\/$/, '');
+    // turn a relative "images/x.jpg" into an on-device URL; pass through absolute http(s) urls
+    const imgUrl = (u) => (u ? (/^https?:/i.test(u) ? u : (assetBase ? `${assetBase}/${String(u).replace(/^\//, '')}` : u)) : null);
     const logoRel = S.outlet?.logo || '';
     C.outlet = {
         name: S.outlet?.name || '', firm: S.outlet?.firm_name_1 || S.outlet?.name || '',
@@ -64,7 +66,7 @@ export function applyCatalog(boot, customers = []) {
         promotion: it.promotion ? { ...it.promotion, text: plain(it.promotion.text) } : null,
         combo: !!it.combo, comboGroups: it.combo?.type === 2 ? it.combo.groups || [] : null,
         veg: !!(it.is_veg ?? it.veg), beverage: !!(it.is_beverage ?? it.beverage ?? it.is_bev),
-        image: it.image_url || null, unavailable: !!it.unavailable,
+        image: imgUrl(it.image_url), unavailable: !!it.unavailable,
         tint: catTint[it.category_id]?.tint || TINTS[0],
         art: artFor(`${it.name} ${catTint[it.category_id]?.name || ''}`),
         parentId: parent?.id || null, variations: [],
