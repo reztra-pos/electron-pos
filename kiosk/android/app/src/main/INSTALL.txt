@@ -1,0 +1,6 @@
+Reztra Kiosk launcher icon (v2 - kiosk illustration) — install
+1. Copy res/mipmap-* folders into kiosk/android/app/src/main/res/ (overwrite).
+   Delete any leftover ic_launcher.webp / ic_launcher_round.webp in those folders first.
+2. cd android && ./gradlew clean && ./gradlew assembleRelease ; reinstall.
+   (Android caches icons: uninstall first or reboot if it still shows the old one.)
+playstore-icon.png (512) = Play Console listing. icon_master_1024.png = source.
