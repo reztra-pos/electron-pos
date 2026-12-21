@@ -1,0 +1,20 @@
+Reztra Kiosk launcher icon — install
+------------------------------------
+1. Copy the mipmap-* folders into:
+     kiosk/android/app/src/main/res/
+   Overwrite the existing mipmap-mdpi/hdpi/xhdpi/xxhdpi/xxxhdpi and mipmap-anydpi-v26.
+   (These contain ic_launcher.png, ic_launcher_round.png, ic_launcher_foreground.png,
+    ic_launcher_background.png, and the adaptive XML.)
+
+2. If android/app/src/main/res has ic_launcher-playstore.png or a drawable background,
+   it's fine to leave them; the adaptive XML points at the mipmap background/foreground.
+
+3. If res/values/ic_launcher_background.xml exists (a color), you can delete it OR leave it —
+   our adaptive XML uses @mipmap/ic_launcher_background (gradient), which takes precedence.
+
+4. Rebuild:  cd android && ./gradlew clean && ./gradlew assembleRelease
+   Reinstall the APK; the new icon shows (Android caches icons — if it looks old,
+   remove the app first, or reboot the device).
+
+playstore-icon.png (512) is for the Play Console listing, not the app.
+icon_master_1024.png is the clean source if you need it elsewhere.
